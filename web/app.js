@@ -215,18 +215,31 @@ accountSwitch.addEventListener('click', (event) => {
   if (button) switchDemoRole(button.dataset.accountRole);
 });
 
+function openSettings(guided = false) {
+  if (recorder?.active) {
+    notify('Сначала завершите запись.');
+    return;
+  }
+  configure(current, selectSession, { guided });
+}
+
+function takeConnectRoute() {
+  if (location.hash !== '#connect') return false;
+  history.replaceState(null, '', current.role === 'manager' ? '#report' : '#shift');
+  return true;
+}
+
 for (const button of document.querySelectorAll('[data-settings]')) {
   button.innerHTML = icon('settings', 19) + (button.classList.contains('settings-link') ? ' Подключение' : '');
-  button.onclick = () => {
-    if (recorder?.active) {
-      notify('Сначала завершите запись.');
-      return;
-    }
-    configure(current, selectSession);
-  };
+  button.onclick = () => openSettings();
 }
 window.addEventListener('hashchange', () => {
   if (location.hash === '#content') return;
+  if (takeConnectRoute()) {
+    render();
+    openSettings(true);
+    return;
+  }
   if (current.mode === 'mock' && demoRouteRole() !== current.role) {
     switchDemoRole(demoRouteRole(), true);
     return;
@@ -236,8 +249,10 @@ window.addEventListener('hashchange', () => {
   window.scrollTo(0, 0);
 });
 updateNetwork();
+const connectRequested = takeConnectRoute();
 if (current.mode === 'mock') current = { ...current, role: demoRouteRole() };
 selectSession(current).catch((error) => notify(error.message));
+if (connectRequested) openSettings(true);
 if ('serviceWorker' in navigator) {
   navigator.serviceWorker
     .register('./sw.js')

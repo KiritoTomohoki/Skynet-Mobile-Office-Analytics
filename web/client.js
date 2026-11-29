@@ -137,6 +137,19 @@ export class DataClient {
 
   async demoShiftInput() {
     if (this.mode !== 'mock') throw badInput('Учебная смена доступна в демонстрационном режиме.');
+    return {visits: structuredClone(await this.loadDemoShift())};
+  }
+
+  async guideVisitInput() {
+    this.requireRole('manager');
+    const [sample] = await this.loadDemoShift();
+    const shift_date = new Intl.DateTimeFormat('sv-SE', {timeZone: sample.timezone}).format(new Date());
+    // Repeated downloads for the same shift use identical metadata and visit ID.
+    const visit = {...structuredClone(sample), shift_date, captured_at: shift_date + 'T12:00:00+03:00'};
+    return {visits: [visit]};
+  }
+
+  async loadDemoShift() {
     if (!this.caseLoad) {
       this.caseLoad = fetch(new URL('./examples/mobile-office-shift.json', import.meta.url))
         .then(async response => {
@@ -147,7 +160,7 @@ export class DataClient {
           throw error;
         });
     }
-    return {visits: structuredClone(await this.caseLoad)};
+    return this.caseLoad;
   }
 
   caseImportKey() {
@@ -163,7 +176,7 @@ export class DataClient {
     return new Map(visits.concat(Object.values(this.caseImports())).map(input => [input.visit_id, input]));
   }
 
-  async request(path, {method = 'GET', json, form, expected = [200]} = {}) {
+  async request(path, {method = 'GET', json, form, expected = [200], timeoutMs = 60000} = {}) {
     if (!this.token.trim()) throw new ClientError(401, 'NO_TOKEN', 'Введите токен доступа к серверу.');
     const base = new URL(this.baseUrl, globalThis.location?.href);
     if (!['https:', 'http:'].includes(base.protocol) || base.username || base.password || base.search || base.hash) {
@@ -173,7 +186,7 @@ export class DataClient {
     const headers = {Authorization: 'Bearer ' + this.token, Accept: 'application/json'};
     if (json !== undefined) headers['Content-Type'] = 'application/json';
     const controller = new AbortController();
-    const timeout = setTimeout(() => controller.abort(), 60000);
+    const timeout = setTimeout(() => controller.abort(), timeoutMs);
     try {
       const response = await fetch(url, {
         method, headers, body: form ?? (json === undefined ? undefined : JSON.stringify(json)),
@@ -204,9 +217,9 @@ export class DataClient {
     if (this.role !== role) throw new ClientError(403, 'FORBIDDEN', 'Недостаточно прав для этой операции.');
   }
 
-  async listVisits() {
+  async listVisits({timeoutMs} = {}) {
     if (this.mode === 'api') {
-      const {visits} = await this.request('/visits');
+      const {visits} = await this.request('/visits', {timeoutMs});
       if (!Array.isArray(visits)) throw badResponse();
       visits.forEach(validateVisit);
       return sortedVisits(visits.filter(visit => this.role === 'manager' || visit.seller_id === this.sellerId));

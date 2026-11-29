@@ -174,3 +174,72 @@ test('an API account stays scoped and changing its role requires entering a diff
     assert.equal(await dialog.getByLabel('Токен доступа').inputValue(), '');
   } finally { await page.close(); }
 });
+
+test('the jury shortcut validates a private HTTPS token and exports an idempotent labeled visit', async () => {
+  const page = await browser.newPage({viewport: {width:390,height:844}, isMobile:true, hasTouch:true});
+  let attempts = 0;
+  let uploaded;
+  const api = 'https://skynet-test.invalid';
+  await page.route(api + '/**', async route => {
+    const request = route.request();
+    const {pathname} = new URL(request.url());
+    const headers = {'access-control-allow-origin': new URL(url).origin,
+      'access-control-allow-headers': 'authorization,content-type','access-control-allow-methods':'GET,POST'};
+    if (request.method() === 'OPTIONS') return route.fulfill({status:204, headers});
+    if (pathname === '/visits') {
+      attempts++;
+      if (request.headers().authorization !== 'Bearer fixture-jury-manager')
+        return route.fulfill({status:401, json:{error:{message:'Требуется действующий токен.'}}, headers});
+    }
+    assert.equal(request.headers().authorization, 'Bearer fixture-jury-manager');
+    if (pathname === '/shifts/import') {
+      uploaded = request.postDataJSON();
+      return route.fulfill({status:202, json:{accepted:1,duplicates:0,visits:[]}, headers});
+    }
+    return route.fulfill({json:{visits:[]}, headers});
+  });
+  try {
+    await page.goto(url + '#connect');
+    const dialog = page.getByRole('dialog');
+    assert.equal(await dialog.getByLabel('Источник данных').inputValue(), 'api');
+    assert.equal(await dialog.getByLabel('Адрес API').inputValue(), '');
+    assert.equal(await dialog.getByLabel('Токен доступа').inputValue(), '');
+    assert.equal(await dialog.getByLabel('ID продавца').isVisible(), false);
+    assert.equal(await page.evaluate(() => document.documentElement.scrollWidth <= document.documentElement.clientWidth), true);
+    await dialog.getByLabel('Роль', {exact:true}).selectOption('manager');
+    await dialog.getByLabel('Адрес API').fill(api.replace('https', 'http'));
+    await dialog.getByLabel('Токен доступа').fill('fixture-jury-invalid');
+    const connect = dialog.getByRole('button', {name:'Подключиться'});
+    await connect.click();
+    await dialog.getByRole('alert').filter({hasText:'Укажите адрес HTTPS'}).waitFor();
+    assert.equal(attempts, 0);
+    await dialog.getByLabel('Адрес API').fill(api);
+    await connect.click();
+    await dialog.getByRole('alert').filter({hasText:'Сервер отклонил токен'}).waitFor();
+    await dialog.getByLabel('Токен доступа').fill('fixture-jury-manager');
+    await connect.click();
+    await page.getByRole('heading',{name:'За этот период визитов нет'}).waitFor();
+    assert.equal(attempts, 2);
+    assert.equal(new URL(page.url()).hash, '#report');
+    assert.equal(new URL(page.url()).origin, new URL(url).origin);
+    assert.equal(new URL(page.url()).search, '');
+    assert.equal(await page.evaluate(() => JSON.stringify(localStorage).includes('fixture-jury-manager')), false);
+
+    await page.locator('.report-import summary').click();
+    async function getSample() {
+      const download = page.waitForEvent('download');
+      await page.getByRole('button',{name:'Скачать учебный визит'}).click();
+      return readFile(await (await download).path());
+    }
+    const sample = await getSample();
+    assert.deepEqual(await getSample(), sample);
+    const input = JSON.parse(sample);
+    const corpus = JSON.parse(await readFile(new URL('./examples/mobile-office-shift.json',import.meta.url)));
+    const day = new Intl.DateTimeFormat('sv-SE', {timeZone:'Europe/Moscow'}).format(new Date());
+    assert.deepEqual(input.visits, [{...corpus.visits[0], shift_date:day, captured_at:day + 'T12:00:00+03:00'}]);
+    await page.locator('[data-import] input').setInputFiles({name:'visit.json', mimeType:'application/json', buffer:sample});
+    await page.getByRole('button',{name:'Загрузить',exact:true}).click();
+    await page.locator('[data-import-feedback]').filter({hasText:'Добавлено визитов: 1.'}).waitFor();
+    assert.deepEqual(uploaded, input);
+  } finally { await page.close(); }
+});
