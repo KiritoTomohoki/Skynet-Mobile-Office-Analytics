@@ -17,7 +17,8 @@ const connectionSource = 'https://skynet.ru/internet-v-chastnyj-dom/';
 const scopeNote = 'Учебная точка. Доступность по конкретному адресу требует проверки.';
 const tariffPattern = /Кантри(?:\s+Pro)?/iu;
 const pricePattern = /\d{1,3}(?:[ \u00a0\u202f]\d{3})+\s*₽|\d+\s*₽/gu;
-const termPattern = /(?:на|за)\s+(30|90|180|365)\s+(?:дней|дня|день)/iu;
+const termPattern = /(?:на|за|от)\s+(30|90|180|365)\s+(?:дней|дня|день)/iu;
+const equivalentPeriod = /(?:в пересч[её]те|в среднем|из расч[её]та)\s+(?:на|за)\s+30\s+(?:дней|дня|суток)/giu;
 const reasons = [
   ['price', 'Цена', /дорог|бюджет|цен[ауые]|стоимост|плат[аиеёж]/iu],
   ['seasonality', 'Сезонность', /зим|сезон|замороз|консерваци/iu],
@@ -96,10 +97,10 @@ function validateShiftDate(visit) {
 
 function priceChecks(visit) {
   const checks = [];
+  let tariff = null;
+  let term = null;
   for (const turn of visit.transcript) {
     if (turn.role !== 'seller') continue;
-    let tariff = null;
-    let term = null;
     for (const sentence of turn.text.split(/[.;!?]\s+|,\s+/u)) {
       const mentioned = sentence.match(tariffPattern)?.[0];
       if (mentioned) {
@@ -107,7 +108,7 @@ function priceChecks(visit) {
         if (name !== tariff) term = null;
         tariff = name;
       }
-      const termInClause = Number(sentence.match(termPattern)?.[1]);
+      const termInClause = Number(sentence.replace(equivalentPeriod, '').match(termPattern)?.[1]);
       if (termInClause) term = termInClause;
       if (!tariff) continue;
       const amounts = [...sentence.matchAll(pricePattern)];
@@ -115,9 +116,10 @@ function priceChecks(visit) {
       const amount = Number(amounts[0][0].replace(/\D/g, ''));
       let charge = 'subscription';
       if (/подключени[еяю]|монтаж/iu.test(sentence)) charge = 'install';
-      else if (/в среднем|в месяц|за месяц/iu.test(sentence) && term !== 30) charge = 'monthly_equivalent';
+      else if (/в среднем|в пересч[её]те|в месяц|за месяц/iu.test(sentence) && term !== 30) charge = 'monthly_equivalent';
+      const amountContext = charge === 'install' ? sentence.replace(/от\s+(?:90|180|365)\s+дней/giu, '') : sentence;
       const tentative = /возможно|около|примерно|вместе с (?:монтажом|подключением)|не стоит/iu.test(sentence)
-        || /(?:^|\s)от\s+(?=\d)/iu.test(sentence);
+        || /(?:^|\s)от\s+(?=\d)/iu.test(amountContext);
       const known = visit.region === 'snt-leningrad' && visit.shift_date === viewedOn && !tentative;
       let expected = null;
       if (known && term) {
@@ -210,6 +212,140 @@ export function caseAnalysis(visit) {
       ...(!observed ? ['rubric.score'] : []),
     ],
   };
+}
+
+const quoteGap = 'В этом визите недостаточно данных для ответа.';
+const outsideVisit = /(?:друг|предыдущ|остальн|соседн|прошл)[а-яё]*\s+(?:визит|консультац|разговор|продавц|продавец|клиент)[а-яё]*|по всем визитам|за всю смену|на других точках/iu;
+const followThrough = /(?:заявк|запрос)[а-яё]* на проверку технической возможности|с вами свяж[а-яё]*|свяж[а-яё]* с вами|ожидайте звонка|оставим контакт|проверим (?:ваш(?:у)? )?(?:адрес|участ|техническую возможность)/iu;
+const proposedAction = /(?<![а-яё])(?:могу|можем|предлагаю|давайте|готов)(?![а-яё]).*?(?<![а-яё])(?:оформ|остав|пров|подключ|позвон|подбер|запиш)[а-яё]*|оформлю заявку|позвоню|проверю адрес/iu;
+const equipmentPrice = /(?:(?:роутер|маршрутизатор|терминал|оборудован)[а-яё]*\s+(?:стоит|обойд[её]тся|по|за|[-—:])|(?:стоимость|цена|аренда|выкуп)\s+(?:роутер|маршрутизатор|терминал|оборудован)[а-яё]*\s*[-—:]?)\s+\d+(?:[\s,.]\d+)*\s*(?:тыс[а-яё]*\.?\s*)?(?:₽|руб)/iu;
+const priceAmount = new Intl.NumberFormat('ru-RU');
+const rubles = value => `${priceAmount.format(value)} ₽`;
+const priceKey = check => JSON.stringify([check.region, check.tariff, check.payment_type, check.charge, check.term_days]);
+
+function visitPriceAnswer(analysis, query, answer) {
+  const install = /подключени|монтаж/iu.test(query);
+  const total = /всего|итого|общ[а-яё]+ сумм/iu.test(query);
+  const monthly = /(?:в|за) месяц(?![а-яё])|ежемесяч|помесяч|абонентск|в среднем|в пересч[её]те/iu.test(query);
+  const oneTime = /разов|предоплат|полн[а-яё]+ плат[её]ж/iu.test(query) || (install && !total);
+  const names = new Set([...query.matchAll(/кантри(?:\s+(?:pro|про))?|дом\s*\d+/giu)]
+    .map(([value]) => /^дом/iu.test(value) ? `Дом ${value.match(/\d+/u)[0]}` : /(?:pro|про)$/iu.test(value) ? 'Кантри Pro' : 'Кантри'));
+  const unsupportedName = /кантри\s*[»"]?\s*(?:1200|1450|1600|2024|[-–]\s*(?:bci|фартел|восток))(?!\d)|промо\s+кантри/iu;
+  if (unsupportedName.test(query) || (!names.size && /тариф[а-яё]*\s*[«"]/iu.test(query))) return answer(quoteGap, []);
+  const terms = new Set([...query.matchAll(/(\d+)\s*(день|дня|дней|суток|месяц[а-яё]*)/giu)].map(([, value, unit]) => {
+    const number = Number(value);
+    return /месяц/iu.test(unit) ? (number === 12 ? 365 : number * 30) : number;
+  }));
+  if (/(?:за|на) год(?![а-яё])/iu.test(query)) terms.add(365);
+  if (/полгода/iu.test(query)) terms.add(180);
+  if (/квартал/iu.test(query)) terms.add(90);
+  if (/помесячно|месячн[а-яё]+ (?:тариф|оплат)/iu.test(query)) terms.add(30);
+  const region = /выборг/iu.test(query) ? 'snt-vyborg' : /ленинградск/iu.test(query) ? 'snt-leningrad' : null;
+  const checks = analysis.price_checks.filter(check =>
+    ((!monthly && !oneTime) || (monthly && oneTime) || check.payment_type === (monthly ? 'monthly' : 'one_time'))
+    && (!names.size || names.has(check.tariff))
+    && (!terms.size || terms.has(check.term_days))
+    && (!region || region === check.region)
+    && (!install || total || !check.charge || check.charge === 'install')
+    && (install || !(names.size || terms.size || /тариф/iu.test(query)) || !['install', 'equipment'].includes(check.charge)));
+  const verified = checks.filter(check => check.status !== 'insufficient_data');
+  if (!verified.length) return answer('Цена для этих условий в данном визите не подтверждена.', checks, true);
+  let selected = verified;
+  if (/неверн|ошиб|расхожд|неправильн|неточн|исправ/iu.test(query)) {
+    selected = verified.filter(check => ['mismatch', 'corrected'].includes(check.status));
+    if (!selected.length) return checks.length === verified.length
+      ? answer('Расхождений по проверенным суммам не обнаружено.', verified)
+      : answer('Часть названных сумм не удалось проверить по каталогу.', checks, true);
+  } else {
+    selected = verified.filter(check => check.status !== 'corrected');
+  }
+  const summaries = new Set();
+  const refs = [];
+  for (const check of selected) {
+    const label = ({ install: 'Подключение', monthly_equivalent: 'Эквивалент за 30 дней', subscription: 'Платёж за тариф', equipment: 'Оборудование' })[check.charge]
+      ?? (check.payment_type === 'monthly' ? 'Ежемесячный платёж' : 'Разовый платёж');
+    const name = check.tariff ? ` «${check.tariff}»` : '';
+    const term = check.term_days ? ` при сроке ${check.term_days} дней` : '';
+    const basis = check.charge ? ' по опубликованным условиям SkyNet' : ' по прайсу';
+    let summary = `${label}${name}${term}${basis} составляет ${rubles(check.expected_rub)}.`;
+    refs.push(check);
+    if (check.condition) summary += ` ${check.condition}`;
+    if (['mismatch', 'corrected'].includes(check.status)) summary += ` В реплике продавец назвал ${rubles(check.stated_rub)}.`;
+    if (check.status === 'corrected') {
+      const later = checks.slice(checks.indexOf(check) + 1).find(item => item.status === 'confirmed' && priceKey(item) === priceKey(check));
+      if (later) {
+        summary += ' Продавец исправил цену позже в этом визите.';
+        refs.push(later);
+      }
+    }
+    summaries.add(summary);
+  }
+  if (total && refs.length) summaries.add('Полная сумма зависит от набора услуг и условий подключения по адресу.');
+  return answer([...summaries].join(' '), refs);
+}
+
+export function answerVisitQuestion(analysis, questionText) {
+  const query = questionText.toLowerCase();
+  const { transcript } = analysis;
+  const byId = new Map(transcript.map(turn => [turn.turn_id, turn]));
+  const sellers = transcript.filter(turn => turn.role === 'seller');
+  const customers = transcript.filter(turn => turn.role === 'customer');
+  const answer = (text, refs, insufficient = false) => {
+    const evidence = [...new Set(refs.map(ref => ref.turn_id))]
+      .filter(id => byId.has(id)).map(id => ({turn_id:id, quote:byId.get(id).text}));
+    return evidence.length ? {answer:text, evidence, insufficient_data:insufficient}
+      : {answer:quoteGap, evidence:[], insufficient_data:true};
+  };
+  const fromRubric = item => (item?.evidence_turn_ids ?? []).map(id => byId.get(id)).filter(Boolean);
+
+  if (outsideVisit.test(query) || /серийн|заводск[а-яё]* номер|imei|mac[- ]адрес|артикул/iu.test(query)) return answer(quoteGap, []);
+  if (/следующ[а-яё]+ шаг|что дальше|что предложил[а-яё]* (?:сделать|дальше)|что делать после/iu.test(query)) {
+    const step = sellers.findLast(turn => followThrough.test(turn.text)) ?? sellers.findLast(turn => proposedAction.test(turn.text));
+    return answer('Продавец описал следующий шаг в этой реплике.', step ? [step] : []);
+  }
+  if (/рекомендац|улучш|совет|сильн|что получилось хорошо|удалос/iu.test(query)) {
+    const item = /сильн|хорошо|удалос/iu.test(query) ? analysis.strengths[0] : analysis.coaching;
+    return item ? answer(item.text, [item]) : answer(quoteGap, []);
+  }
+  if (/возраж|сомнен/iu.test(query)) {
+    return answer('В этих репликах клиент высказал возражения или сомнения.', analysis.objections.flatMap(fromRubric));
+  }
+  if (/отказ|заявк|исход|согласил|отложил|закончил|завершил/iu.test(query)) {
+    const decision = outcomeAndReason(transcript);
+    if (!decision.turn) return answer(quoteGap, []);
+    if (/почему|причин|из-за чего/iu.test(query)) {
+      const reason = /потому что|из-за|так как|дорого|не по бюджету/iu.test(decision.turn.text);
+      if (decision.outcome === 'refused' && reason) return answer('Клиент назвал причину отказа в этой реплике.', [decision.turn]);
+      if (decision.outcome === 'no_application' && reason) return answer('Клиент объяснил, почему отложил решение, в этой реплике.', [decision.turn]);
+      return answer('Причина решения клиента в этой реплике не установлена.', [decision.turn], true);
+    }
+    return answer({ application:'Клиент явно согласился на оформление заявки.', refused:'Клиент явно отказался от подключения или заявки.',
+      no_application:'Клиент сообщил, что отложил решение.' }[decision.outcome], [decision.turn]);
+  }
+  if (reasons[1][2].test(query)) {
+    return answer('Сезонные условия требуют проверки по адресу. В визите об этом говорили в этих репликах.',
+      transcript.filter(turn => turn.role !== 'unknown' && reasons[1][2].test(turn.text)), true);
+  }
+  if (reasons[2][2].test(query)) {
+    if (/модел/iu.test(query)) return answer(quoteGap, []);
+    const equipment = sellers.filter(turn => reasons[2][2].test(turn.text) && !turn.text.includes('?'));
+    if (/цен|стоимост|стоит|сколько|плат/iu.test(query)) {
+      return answer('Продавец назвал стоимость оборудования в этой реплике.',
+        equipment.filter(turn => equipmentPrice.test(turn.text)));
+    }
+    return answer('В этих репликах продавец обсудил условия использования оборудования.',
+      equipment.filter(turn => equipmentPrice.test(turn.text)
+        || /входит|включ[её]н|провер|свой|своим|подойд|подходит|использу|нуж|аренд|выкуп|привез[её]м/iu.test(turn.text)));
+  }
+  if (/цен|стоимост|стои[лт]|плат|тариф|(?:сколько.+(?:подключени|монтаж|кантри|дом\s*\d+))/iu.test(query)) return visitPriceAnswer(analysis, query, answer);
+  if (/потребност|что (?:нужно|хотел[а-яё]*) клиент/iu.test(query)) {
+    return answer('Клиент описал потребность в этих репликах.', customers.filter(turn => /нуж|хоч|важн|для работы|для уч[её]бы/iu.test(turn.text)));
+  }
+  if (/оценк|балл|чек-лист/iu.test(query) && analysis.rubric.observed) {
+    return answer(`Продавец выполнил ${analysis.rubric.completed} из ${analysis.rubric.observed} наблюдаемых пунктов.`,
+      analysis.rubric.items.filter(item => ['met','unmet'].includes(item.status)).flatMap(fromRubric));
+  }
+  return answer(quoteGap, []);
 }
 
 function addTopic(groups, definitions, reference, turn) {

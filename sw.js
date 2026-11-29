@@ -1,4 +1,4 @@
-const SHELL = 'skynet-shell-v6';
+const SHELL = 'skynet-shell-v7';
 const shell = [
   './index.html',
   './styles.css',

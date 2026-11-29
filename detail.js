@@ -27,7 +27,7 @@ export function mountDetail(root,{client,id,turn,queue,back,manager}) {
       ${a.price_checks.map(p=>`<article class="price"><h3>${esc(priceLabel(p.status))}</h3><p>${esc(p.tariff || 'Тариф неизвестен')} · ${esc(regionLabel(p.region))} · ${p.payment_type==='monthly'?'в пересчёте на месяц':p.payment_type==='one_time'?'разово':'условия неизвестны'}</p>${p.condition?`<p class="source">${esc(p.condition)}</p>`:''}<p>Названо ${money(p.stated_rub)} · по прайсу ${money(p.expected_rub)}</p><blockquote>${esc(p.quote)}</blockquote>${evidence(p.turn_id)}<p class="source">${priceSource(p.source)} ${p.viewed_on ? '· проверено ' + esc(p.viewed_on) : ''}</p></article>`).join('')}
     </section></div>
     ${manager && a.price_checks.length?`<section class="panel"><h2>Решение руководителя</h2><form id="review-form" class="inline-form"><label>Реплика<select name="turn_id">${[...new Set(a.price_checks.map(p=>p.turn_id))].map(t=>'<option>'+esc(t)+'</option>').join('')}</select></label><label>Решение<select name="decision"><option value="confirmed">Подтверждено</option><option value="dismissed">Отклонено</option><option value="needs_follow_up">Уточнить</option></select></label><button class="secondary">Сохранить</button></form><p id="review-result" role="status"></p></section>`:''}
-    <section class="panel"><h2>Вопрос по визиту</h2><form id="question-form" class="inline-form"><label>Ваш вопрос<input name="question" maxlength="1000" required placeholder="Где я назвал неверную цену?"></label><button class="primary">Спросить</button></form><div id="answer" aria-live="polite"></div></section>
+    <section class="panel"><h2>Вопрос по визиту</h2><form id="question-form" class="inline-form"><label>Ваш вопрос<input name="question" maxlength="1000" required placeholder="Например, почему клиент отказался?"></label><button class="primary">Спросить</button></form><div class="question-suggestions" aria-label="Примеры вопросов" role="group"><button type="button" class="secondary" data-question>Чем закончился визит?</button><button type="button" class="secondary" data-question>Сколько стоит подключение?</button></div><div id="answer" aria-live="polite"></div></section>
     <details class="panel transcript" id="transcript"><summary>Расшифровка <small>${a.transcript.length} репл.</small></summary>
     ${incomplete?'<p class="warning">Качество расшифровки ограничено. Часть слов или ролей не определена.</p>':''}
     ${a.transcript.map(t=>`<article tabindex="-1" data-turn-id="${esc(t.turn_id)}"><strong>${esc(roleName[t.role] || 'Роль неизвестна')}</strong><small>${esc(t.turn_id)}</small><p>${esc(t.text)}</p></article>`).join('')}</details>`;
@@ -55,6 +55,13 @@ export function mountDetail(root,{client,id,turn,queue,back,manager}) {
   function click(e) {
     if (e.target.closest('#back-detail')) back();
     if (e.target.closest('#reload-detail')) load();
+    const suggestion = e.target.closest('[data-question]');
+    if (suggestion) {
+      const form = root.querySelector('#question-form');
+      if (form.querySelector('button').disabled) return;
+      form.elements.namedItem('question').value = suggestion.textContent;
+      form.requestSubmit();
+    }
     const b=e.target.closest('[data-turn]');
     if(b) jump(b.dataset.turn);
   }
@@ -62,7 +69,9 @@ export function mountDetail(root,{client,id,turn,queue,back,manager}) {
     e.preventDefault();
     const f=e.target, data=new FormData(f), question=f.id==='question-form', output=root.querySelector(question?'#answer':'#review-result');
     if (!output) return;
-    f.querySelector('button').disabled=true;
+    const submitButton = f.querySelector('button');
+    if (submitButton.disabled) return;
+    submitButton.disabled = true;
     output.textContent=question?'Ищем ответ в диалоге…':'Сохраняем…';
     try {
       if (question) {
@@ -75,7 +84,7 @@ export function mountDetail(root,{client,id,turn,queue,back,manager}) {
         if (alive) output.textContent='Решение сохранено.';
       }
     } catch(e) { if(alive) output.textContent=e.message; }
-    finally { if(alive) f.querySelector('button').disabled=false; }
+    finally { if(alive) submitButton.disabled=false; }
   }
   root.addEventListener('click',click); root.addEventListener('submit',submit);
   load();
