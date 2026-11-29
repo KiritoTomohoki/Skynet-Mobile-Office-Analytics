@@ -1,4 +1,4 @@
-import {caseAnalysis, caseReport, normalizeShift} from './case-demo.js';
+import {answerVisitQuestion, caseAnalysis, caseReport, normalizeShift} from './case-demo.js';
 
 // Shared visit contract for both transports, pinned to cf50434d7c3650dc8092be1affd9731dd682d791.
 const fixtureNames = ['visit-request', 'visit-accepted', 'visit-processing', 'visit-duplicate', 'analysis-ready', 'error-conflict'];
@@ -341,31 +341,7 @@ export class DataClient {
     checkVisitId(id);
     if (!question?.trim() || question.length > 1000) throw badInput('Введите вопрос длиной до 1000 символов.');
     if (this.mode === 'api') return this.request('/visits/' + id + '/questions', {method: 'POST', json: {question}});
-    const analysis = await this.getAnalysis(id);
-    if (/цен|стоимост|плат|тариф/iu.test(question)) {
-      const checks = analysis.price_checks;
-      if (this.caseDemo) {
-        const check = checks.find(item => item.status === 'mismatch') ?? checks.find(item => item.status === 'corrected')
-          ?? checks.find(item => item.status === 'confirmed');
-        if (check) {
-          const amount = value => `${new Intl.NumberFormat('ru-RU').format(value)} ₽`;
-          const answer = check.status === 'mismatch'
-            ? `В реплике названо ${amount(check.stated_rub)}. Для указанных условий источник даёт ${amount(check.expected_rub)}.`
-            : check.status === 'corrected'
-              ? 'Названную сумму продавец исправил позже в том же визите.'
-              : `Названная сумма ${amount(check.stated_rub)} совпадает с публичными условиями. Доступность по адресу требует проверки.`;
-          return {answer, evidence: [{turn_id: check.turn_id, quote: check.quote}], insufficient_data: false};
-        }
-        return {answer: 'В этой консультации недостаточно сведений, чтобы подтвердить цену.', evidence: [], insufficient_data: true};
-      }
-      const evidence = [...new Map(checks.map(({turn_id, quote}) => [turn_id, {turn_id, quote}])).values()];
-      return {answer: 'В этой консультации обе названные суммы совпали с учебным прайсом.', evidence, insufficient_data: false};
-    }
-    if (/рекомендац|улучш|совет|сильн/iu.test(question)) {
-      const item = /сильн/iu.test(question) ? analysis.strengths[0] : analysis.coaching;
-      if (item) return {answer: item.text, evidence: [{turn_id: item.turn_id, quote: item.quote}], insufficient_data: false};
-    }
-    return {answer: 'В сохранённом разборе недостаточно сведений для ответа на этот вопрос.', evidence: [], insufficient_data: true};
+    return answerVisitQuestion(await this.getAnalysis(id), question);
   }
 
   async getReport(filters) {

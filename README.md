@@ -4,10 +4,10 @@
 
 ## Открыть в браузере
 
-[Публичная демонстрация](https://skynet-mobile-offices.pipedchalk8.chatgpt.site) открывается без входа. Переключатель над рабочей областью меняет учебный профиль.
+[Публичная демонстрация](https://kiritotomohoki.github.io/Skynet-Mobile-Office-Analytics/) открывается без входа. Переключатель над рабочей областью меняет учебный профиль.
 
 - **Алина Сергеевна Морозова**, продавец мобильного офиса. Откройте «Мою смену» или «Мои визиты».
-- **Дмитрий Андреевич Соколов**, руководитель выездных продаж. Откройте «Отчёт» за 29 ноября 2026 года. Можно загрузить [пример смены](web/examples/mobile-office-shift.json), проверить цитаты и скачать памятку.
+- **Дмитрий Андреевич Соколов**, руководитель выездных продаж. Откройте «Отчёт» за 29 ноября 2026 года. В отчёте открываются 72 учебных диалога. Выберите визит, чтобы задать вопрос и перейти к процитированной реплике. Можно также загрузить [пример смены](web/examples/mobile-office-shift.json) и скачать памятку.
 
 Публичная версия работает в учебном режиме. Примеры открываются сразу, записи и импорт хранятся в браузере, новое аудио сохраняется с состоянием ожидания расшифровки. Для серверной синхронизации, Whisper и Kimi используется локальный запуск ниже.
 
@@ -64,7 +64,7 @@ SKYNET_DB=.local/paid-demo.sqlite3 SKYNET_DEMO_AUTH=1 SKYNET_CORS_ORIGINS=http:/
 При запущенном сервере отправьте один визит из учебной смены из другого терминала.
 
 ```sh
-.venv/bin/python -c 'import json; from pathlib import Path; print(json.dumps(json.loads(Path("web/examples/mobile-office-shift.json").read_text())["visits"][1]))' \
+.venv/bin/python -c 'import json; from pathlib import Path; print(json.dumps(json.loads(Path("web/examples/mobile-office-shift.json").read_text())["visits"][0]))' \
   | curl -fsS -H 'Authorization: Bearer demo-seller-token' -H 'Content-Type: application/json' \
       --data-binary @- http://127.0.0.1:8000/visits
 ```
@@ -73,12 +73,12 @@ SKYNET_DB=.local/paid-demo.sqlite3 SKYNET_DEMO_AUTH=1 SKYNET_CORS_ORIGINS=http:/
 
 ## Тарифы и проверки
 
-Девять учебных консультаций используют опубликованные условия «Кантри» и «Кантри Pro». Прайс просмотрен 29 ноября 2026 года. Каталог фиксирует ссылки, сроки оплаты, отдельную стоимость подключения и условия Выборгского района. Клиенты, сотрудники, адреса, покрытие и исходы консультаций вымышлены. Условия по конкретному адресу требуют подтверждения. [Снимок каталога](server/catalog/skynet-private-house-2026-11-29.json) · [Тарифы для частного дома](https://skynet.ru/internet-v-chastnyj-dom/)
+Смена содержит 72 учебных диалога Gemini и 598 реплик по опубликованным условиям «Кантри» и «Кантри Pro». Исходы заданы в сценариях: 50 заявок, 11 отказов и 11 отложенных решений. Прайс просмотрен 29 ноября 2026 года. Каталог фиксирует ссылки, сроки оплаты, отдельную стоимость подключения и условия Выборгского района. Клиенты, сотрудники, адреса, покрытие и исходы консультаций вымышлены. Условия по конкретному адресу требуют подтверждения. [Снимок каталога](server/catalog/skynet-private-house-2026-11-29.json) · [Тарифы для частного дома](https://skynet.ru/internet-v-chastnyj-dom/)
 
 ```sh
 .venv/bin/python -m pip install -r requirements-dev.txt
 RUN_APPROVED=0 .venv/bin/python -m pytest -q
-node --test web/client.test.mjs web/case-demo.test.mjs
+node --test web/client.test.mjs web/case-demo.test.mjs web/visit-questions.test.mjs
 ```
 
 Браузерные тесты и проверка локального API описаны в [инструкции фронтенда](web/README.md).

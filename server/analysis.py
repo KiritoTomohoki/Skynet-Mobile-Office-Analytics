@@ -27,6 +27,7 @@ OTHER_COUNTRY_TARIFF = re.compile(r"^\s*[»\"]?\s*(?:1200|1450|1600|2024|[-–]\
 TERM = re.compile(r"\b(?P<count>\d{1,4})(?:\s+и более)?\s*(?P<unit>день|дня|дней|суток|месяц(?:а|ев)?)\b", re.I)
 MONTH_BY_MONTH = re.compile(r"\b(?:помесячно|месячн\w+ (?:тариф|оплат\w*)|оплат\w* на месяц)\b", re.I)
 MONTHLY_EQUIVALENT = re.compile(r"\b(?:в среднем|эквивалент\w*|в пересч[её]те)\b", re.I)
+EQUIVALENT_PERIOD = re.compile(r"\b(?:в пересч[её]те|в среднем|из расч[её]та)\s+(?:на|за)\s+30\s+(?:дней|дня|суток)\b", re.I)
 CONNECTION_CHARGE = re.compile(r"\b(?:подключени\w*|монтаж\w*)\b", re.I)
 TERM_MINIMUM = re.compile(r"\bот\s+\d{1,4}\s+(?:день|дня|дней|суток|месяц(?:а|ев)?)\b", re.I)
 CLAUSE_BREAK = re.compile(r"\s+и\s+(?!более\b)|,(?!\d)|(?<!\d),|\s+[—–]\s+(?=(?:в среднем|эквивалент|в пересч[её]те)\b)", re.I)
@@ -98,6 +99,7 @@ def _tariff_names(text: str) -> set[str]:
 
 
 def _payment_terms(text: str) -> set[int]:
+    text = EQUIVALENT_PERIOD.sub("", text)
     days = set()
     for match in TERM.finditer(text):
         count = int(match["count"])
@@ -487,105 +489,178 @@ def analyze_visit(visit: Mapping, transcript: list[dict]) -> dict:
     }
 
 
-def _answer(text: str, turns: list[dict]) -> dict:
-    evidence = {
-        turn["turn_id"]: {"turn_id": turn["turn_id"], "quote": turn.get("quote", turn.get("text"))}
-        for turn in turns
-    }
-    return {"answer": text, "evidence": list(evidence.values()), "insufficient_data": False}
+QUESTION_OUTCOME = re.compile(r"\b(?:отказ\w*|заявк\w*|исход\w*|согласил\w*|отложил\w*|закончил\w*|завершил\w*)\b", re.I)
+QUESTION_SEASON = re.compile(r"\b(?:сезон\w*|зим\w*|замороз\w*|приостанов\w*|консервац\w*)\b", re.I)
+QUESTION_NEXT = re.compile(r"следующ\w+\s+шаг\w*|что дальше|что предложил\w* (?:сделать|дальше)|что делать после", re.I)
+QUESTION_FOLLOW_THROUGH = re.compile(
+    r"\b(?:заявк\w*|запрос\w*) на проверку технической возможности\b|"
+    r"\b(?:с вами свяж\w*|свяж\w* с вами|ожидайте звонка|оставим контакт)\b|"
+    r"\bпроверим (?:ваш(?:у)? )?(?:адрес\w*|участ\w*|техническую возможность)\b", re.I,
+)
+QUESTION_ERROR = re.compile(r"\b(?:неверн\w*|ошиб\w*|расхожд\w*|неправильн\w*|неточн\w*|исправ\w*)\b", re.I)
+QUESTION_OUTSIDE = re.compile(
+    r"\b(?:друг\w*|предыдущ\w*|остальн\w*|соседн\w*|прошл\w*)\s+"
+    r"(?:визит\w*|консультац\w*|разговор\w*|продавц\w*|продавец\w*|клиент\w*)\b"
+    r"|\b(?:по всем визитам|за всю смену|на других точках)\b", re.I
+)
+QUESTION_IDENTIFIER = re.compile(r"\b(?:серийн\w*|заводск\w*|imei|mac[- ]адрес\w*|артикул\w*)\b", re.I)
+QUESTION_MODEL = re.compile(r"\bмодел\w*\b", re.I)
+EQUIPMENT_PRICE = re.compile(
+    rf"(?:{EQUIPMENT.pattern}\s+(?:стоит|обойд[её]тся|по|за|[-—:])|"
+    rf"\b(?:стоимость|цена|аренда|выкуп)\s+{EQUIPMENT.pattern}\s*[-—:]?)\s+{AMOUNT.pattern}",
+    re.I,
+)
+NO_VISIT_ANSWER = "В этом визите недостаточно данных для ответа."
+
+
+def _price_check_key(check):
+    return tuple(check.get(field) for field in ("region", "tariff", "payment_type", "charge", "term_days"))
+
+
+def _summarize_prices(analysis, query, answer):
+    installation = bool(CONNECTION_CHARGE.search(query))
+    total = bool(re.search(r"\b(?:всего|итого|общ\w+ сумм\w*)\b", query))
+    plan = bool(re.search(r"\bтариф\w*\b", query))
+    payment = _payment_type(query)
+    if installation and not total and payment is None:
+        payment = "one_time"
+    tariffs = _tariff_names(query)
+    regions = _region_mentions(query)
+    terms = _payment_terms(query)
+    if re.search(r"\b(?:за|на)\s+год\b", query):
+        terms.add(365)
+    if re.search(r"\bполгода\b", query):
+        terms.add(180)
+    if re.search(r"\bквартал\w*\b", query):
+        terms.add(90)
+    if not tariffs and (TARIFF.search(query) or re.search(r'тариф\w*\s*[«"]', query)):
+        return answer(NO_VISIT_ANSWER, [])
+
+    checks = [
+        check for check in analysis["price_checks"]
+        if (not payment or check["payment_type"] == payment)
+        and (not tariffs or check["tariff"] in tariffs)
+        and (not regions or check["region"] in regions)
+        and (not terms or check.get("term_days") in terms)
+        and (not installation or total or check.get("charge") in {None, "install"})
+        and (installation or not (tariffs or plan or terms) or check.get("charge") not in {"install", "equipment"})
+    ]
+    checked = [check for check in checks if check["status"] != "insufficient_data"]
+    if not checked:
+        return answer("Цена для этих условий в данном визите не подтверждена.", checks, insufficient=True)
+
+    if QUESTION_ERROR.search(query):
+        findings = [check for check in checked if check["status"] in {"mismatch", "corrected"}]
+        if not findings:
+            if len(checked) != len(checks):
+                return answer("Часть названных сумм не удалось проверить по каталогу.", checks, insufficient=True)
+            return answer("Расхождений по проверенным суммам не обнаружено.", checked)
+        checked = findings
+    else:
+        checked = [check for check in checked if check["status"] != "corrected"]
+
+    summaries, evidence = [], []
+    for check in checked:
+        charge = check.get("charge")
+        label = {"install": "Подключение", "monthly_equivalent": "Эквивалент за 30 дней",
+                 "subscription": "Платёж за тариф", "equipment": "Оборудование"}.get(charge)
+        if label is None:
+            label = "Ежемесячный платёж" if check["payment_type"] == "monthly" else "Разовый платёж"
+        name = f" «{check['tariff']}»" if check.get("tariff") else ""
+        term = f" при сроке {check['term_days']} дней" if check.get("term_days") else ""
+        basis = " по опубликованным условиям SkyNet" if charge else " по прайсу"
+        summary = f"{label}{name}{term}{basis} составляет {check['expected_rub']:g} ₽."
+        if check.get("condition"):
+            summary += f" {check['condition']}"
+        evidence.append(check)
+        if check["status"] in {"mismatch", "corrected"}:
+            summary += f" В реплике продавец назвал {check['stated_rub']:g} ₽."
+        if check["status"] == "corrected":
+            later = next((item for item in checks[checks.index(check) + 1:]
+                          if item["status"] == "confirmed" and _price_check_key(item) == _price_check_key(check)), None)
+            if later:
+                summary += " Продавец исправил цену позже в этом визите."
+                evidence.append(later)
+        if summary not in summaries:
+            summaries.append(summary)
+    if total and evidence:
+        summaries.append("Полная сумма зависит от набора услуг и условий подключения по адресу.")
+    return answer(" ".join(summaries), evidence)
 
 
 def answer_question(analysis: Mapping, question: str) -> dict:
-    """Answer supported questions using the analyzed visit alone."""
-    question = question.casefold()
+    """Answer only from citably observed facts in the selected visit."""
+    query = question.casefold()
     turns = analysis["transcript"]
+    by_id = {turn["turn_id"]: turn for turn in turns}
+    sellers = [turn for turn in turns if turn["role"] == "seller"]
+    customers = [turn for turn in turns if turn["role"] == "customer"]
 
-    if re.search(r"\b(?:отказ\w*|заявк\w*|исход\w*|согласил\w*)\b", question):
+    def answer(text, refs, *, insufficient=False):
+        evidence = [{"turn_id": turn_id, "quote": by_id[turn_id]["text"]}
+                    for turn_id in dict.fromkeys(ref["turn_id"] for ref in refs) if turn_id in by_id]
+        if not evidence:
+            return {"answer": NO_VISIT_ANSWER, "evidence": [], "insufficient_data": True}
+        return {"answer": text, "evidence": evidence, "insufficient_data": insufficient}
+
+    if QUESTION_OUTSIDE.search(query) or QUESTION_IDENTIFIER.search(query):
+        return answer(NO_VISIT_ANSWER, [])
+    if QUESTION_NEXT.search(query):
+        next_step = _signal(reversed(sellers), QUESTION_FOLLOW_THROUGH) or _signal(reversed(sellers), NEXT_STEP)
+        return answer("Продавец описал следующий шаг в этой реплике.", [next_step] if next_step else [])
+    if re.search(r"\b(?:рекомендац\w*|улучш\w*|совет\w*)\b", query):
+        remark = analysis["coaching"]
+        return answer(remark["text"], [remark]) if remark else answer(NO_VISIT_ANSWER, [])
+    if re.search(r"\b(?:хорошо|сильн\w*|удалос\w*)\b", query):
+        strengths = analysis["strengths"]
+        return answer(strengths[0]["text"], strengths[:1]) if strengths else answer(NO_VISIT_ANSWER, [])
+    if re.search(r"\b(?:возраж\w*|сомнен\w*)\b", query):
+        ids = {turn_id for item in analysis["objections"] for turn_id in item["evidence_turn_ids"]}
+        return answer("В этих репликах клиент высказал возражения или сомнения.",
+                      [turn for turn in customers if turn["turn_id"] in ids])
+    if QUESTION_OUTCOME.search(query):
         outcome, turn = _outcome(turns)
-        if "почему" in question:
-            if turn and outcome == "refused" and REFUSAL_REASON.search(turn["text"]):
-                return _answer("Клиент назвал причину отказа в этой реплике.", [turn])
-        elif turn:
-            messages = {
-                "application": "Клиент явно согласился на оформление заявки.",
-                "refused": "Клиент явно отказался от подключения или заявки.",
-                "no_application": "Клиент сообщил, что отложил решение.",
-            }
-            return _answer(messages[outcome], [turn])
-    elif EQUIPMENT.search(question):
-        relevant = [
-            turn for turn in turns
-            if turn["role"] == "seller" and EQUIPMENT.search(turn["text"]) and EQUIPMENT_TERMS.search(turn["text"])
-        ]
-        if relevant:
-            return _answer("Продавец назвал условия по оборудованию в этих репликах.", relevant)
-    elif re.search(r"\b(?:цен\w*|стоимост\w*|стоит|плат[аеёж]\w*)\b", question) or (
-        "сколько" in question and (_payment_type(question) or _tariff_names(question) or CONNECTION_CHARGE.search(question))
+        if not turn:
+            return answer(NO_VISIT_ANSWER, [])
+        if re.search(r"\b(?:почему|причин\w*|из-за чего)\b", query):
+            if outcome == "refused" and REFUSAL_REASON.search(turn["text"]):
+                return answer("Клиент назвал причину отказа в этой реплике.", [turn])
+            if outcome == "no_application" and REFUSAL_REASON.search(turn["text"]):
+                return answer("Клиент объяснил, почему отложил решение, в этой реплике.", [turn])
+            return answer("Причина решения клиента в этой реплике не установлена.", [turn], insufficient=True)
+        messages = {
+            "application": "Клиент явно согласился на оформление заявки.",
+            "refused": "Клиент явно отказался от подключения или заявки.",
+            "no_application": "Клиент сообщил, что отложил решение.",
+        }
+        return answer(messages[outcome], [turn])
+    if QUESTION_SEASON.search(query):
+        refs = [turn for turn in turns if turn["role"] != "unknown" and QUESTION_SEASON.search(turn["text"])]
+        return answer("Сезонные условия требуют проверки по адресу. В визите об этом говорили в этих репликах.",
+                      refs, insufficient=True)
+    if EQUIPMENT.search(query):
+        relevant = [turn for turn in sellers if EQUIPMENT.search(turn["text"]) and "?" not in turn["text"]]
+        if QUESTION_MODEL.search(query):
+            return answer(NO_VISIT_ANSWER, [])
+        if re.search(r"\b(?:цен\w*|стоимост\w*|стоит|сколько|плат\w*)\b", query):
+            priced = [turn for turn in relevant if EQUIPMENT_PRICE.search(turn["text"])]
+            return answer("Продавец назвал стоимость оборудования в этой реплике.", priced)
+        relevant = [turn for turn in relevant if EQUIPMENT_PRICE.search(turn["text"]) or re.search(
+            r"\b(?:входит|включ[её]н\w*|аренд\w*|выкуп\w*|привез[её]м|свой|своим|провер\w*|подойд\w*|"
+            r"подходит|нуж\w*|использ\w*)\b", turn["text"], re.I)]
+        return answer("В этих репликах продавец обсудил условия использования оборудования.", relevant)
+    if re.search(r"\b(?:цен\w*|стоимост\w*|стои[лт]\w*|плат\w*|оплат\w*|тариф\w*|предоплат\w*)\b", query) or (
+        "сколько" in query and (CONNECTION_CHARGE.search(query) or TARIFF.search(query))
     ):
-        requested_payment = _payment_type(question)
-        asks_installation = bool(CONNECTION_CHARGE.search(question))
-        if requested_payment is None and asks_installation:
-            requested_payment = "one_time"
-        requested_tariffs = _tariff_names(question)
-        requested_regions = _region_mentions(question)
-        requested_terms = _payment_terms(question)
-        checks = [
-            item for item in analysis["price_checks"]
-            if item["status"] in {"confirmed", "mismatch"}
-            and (requested_payment is None or item["payment_type"] == requested_payment)
-            and (not requested_tariffs or item["tariff"] in requested_tariffs)
-            and (not requested_regions or item["region"] in requested_regions)
-            and (not requested_terms or item.get("term_days") in requested_terms)
-            and (not asks_installation or item.get("charge") in (None, "install"))
-        ]
-        if checks:
-            summaries = []
-            for check in checks:
-                if charge := check.get("charge"):
-                    payment = {"install": "Подключение", "monthly_equivalent": "Эквивалент за 30 дней",
-                               "subscription": "Платёж за тариф"}[charge]
-                    term = f" при сроке {check['term_days']} дней" if check["term_days"] else ""
-                    summary = (f"{payment}{term} по опубликованным условиям SkyNet составляет {check['expected_rub']:g} ₽. "
-                               f"{check['condition']}")
-                else:
-                    payment = "Ежемесячный платёж" if check["payment_type"] == "monthly" else "Разовый платёж"
-                    summary = f"{payment} по прайсу для тарифа {check['tariff']} составляет {check['expected_rub']:g} ₽."
-                if check["status"] == "mismatch":
-                    summary += f" В реплике продавец назвал {check['stated_rub']:g} ₽."
-                if summary not in summaries:
-                    summaries.append(summary)
-            return _answer(" ".join(summaries), checks)
-    elif re.search(r"\b(?:рекомендац\w*|улучш\w*|совет\w*)\b", question) and analysis["coaching"]:
-        coaching = analysis["coaching"]
-        return _answer(coaching["text"], [coaching])
-    elif re.search(r"\b(?:хорошо|сильн\w*|удалос\w*)\b", question) and analysis["strengths"]:
-        strength = analysis["strengths"][0]
-        return _answer(strength["text"], [strength])
-    elif re.search(r"\b(?:возраж\w*|сомнен\w*)\b", question) and analysis["objections"]:
-        identifiers = {turn_id for item in analysis["objections"] for turn_id in item["evidence_turn_ids"]}
-        return _answer("В этих репликах клиент высказал возражения или сомнения.", [
-            turn for turn in turns if turn["turn_id"] in identifiers
-        ])
-    elif re.search(r"\b(?:потребност\w*|что (?:нужно|хотел) клиент\w*)\b", question):
-        relevant = [
-            turn for turn in turns if turn["role"] == "customer" and STATED_NEED.search(turn["text"])
-        ]
-        if relevant:
-            return _answer("Клиент описал потребность в этих репликах.", relevant)
-    elif re.search(r"\b(?:оценк\w*|балл\w*|чек-лист\w*)\b", question):
+        return _summarize_prices(analysis, query, answer)
+    if re.search(r"\b(?:потребност\w*|что (?:нужно|хотел\w*) клиент\w*)\b", query):
+        return answer("Клиент описал потребность в этих репликах.",
+                      [turn for turn in customers if STATED_NEED.search(turn["text"])])
+    if re.search(r"\b(?:оценк\w*|балл\w*|чек-лист\w*)\b", query):
         rubric = analysis["rubric"]
         if rubric["observed"]:
-            identifiers = {
-                turn_id for item in rubric["items"] if item["status"] in {"met", "unmet"}
-                for turn_id in item["evidence_turn_ids"]
-            }
-            return _answer(
-                f"Продавец выполнил {rubric['completed']} из {rubric['observed']} наблюдаемых пунктов.",
-                [turn for turn in turns if turn["turn_id"] in identifiers],
-            )
-    elif re.search(r"\bследующ\w+\s+шаг\w*\b", question):
-        next_step = next((turn for turn in turns if turn["role"] == "seller" and NEXT_STEP.search(turn["text"])), None)
-        if next_step:
-            return _answer("Продавец предложил следующий шаг в этой реплике.", [next_step])
-
-    return {"answer": "В этом визите недостаточно данных для ответа.", "evidence": [], "insufficient_data": True}
+            ids = {turn_id for item in rubric["items"] if item["status"] in {"met", "unmet"}
+                   for turn_id in item["evidence_turn_ids"]}
+            return answer(f"Продавец выполнил {rubric['completed']} из {rubric['observed']} наблюдаемых пунктов.",
+                          [turn for turn in turns if turn["turn_id"] in ids])
+    return answer(NO_VISIT_ANSWER, [])

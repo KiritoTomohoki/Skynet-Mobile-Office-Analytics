@@ -73,6 +73,18 @@ def test_connection_charge_follows_official_payment_choice(qualifier, expected):
     )
 
 
+def test_monthly_equivalent_preserves_the_prepaid_term_for_pricing_and_followup():
+    result = analyze(
+        "Кантри Pro на 90 дней стоит 6 300 ₽ разово за срок, это 2 100 ₽ в пересчёте на 30 дней.",
+        "Подключение при таком сроке стоит 1 000 ₽.",
+    )
+    assert [(c["status"], c["term_days"], c["charge"], c["expected_rub"]) for c in result["price_checks"]] == [
+        ("confirmed", 90, "subscription", 6300),
+        ("confirmed", 90, "monthly_equivalent", 2100),
+        ("confirmed", 90, "install", 1000),
+    ]
+
+
 def test_vyborg_keeps_separate_connection_and_does_not_infer_subscription():
     price, install = analyze(
         "В Выборгском районе Ленинградской области Кантри Pro 600 Мбит/с на 90 дней стоит 6300 ₽.",

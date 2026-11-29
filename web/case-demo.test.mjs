@@ -5,9 +5,11 @@ import {DataClient} from './client.js';
 
 const day = '2026-11-29';
 const period = {date_from: day, date_to: day};
-const input = async () => JSON.parse(await readFile(new URL('./examples/mobile-office-shift.json', import.meta.url)));
+const smallShift = new URL('./testdata/small-shift.json', import.meta.url);
+const demoShift = new URL('./examples/mobile-office-shift.json', import.meta.url);
+const input = async () => JSON.parse(await readFile(smallShift));
 
-function mockEnvironment(t) {
+function mockEnvironment(t, seed = smallShift) {
   const original = Object.getOwnPropertyDescriptor(globalThis, 'localStorage');
   const contents = new Map();
   Object.defineProperty(globalThis, 'localStorage', {configurable: true, value: {
@@ -20,7 +22,7 @@ function mockEnvironment(t) {
     if (original) Object.defineProperty(globalThis, 'localStorage', original);
     else delete globalThis.localStorage;
   });
-  t.mock.method(globalThis, 'fetch', async url => new Response(await readFile(url)));
+  t.mock.method(globalThis, 'fetch', async url => new Response(await readFile(url.href === demoShift.href ? seed : url)));
 }
 
 function sighted() {
@@ -136,4 +138,39 @@ test('live import uses the scoped JSON endpoint and its real queued acknowledgem
   assert.deepEqual(await new DataClient({...config,role:'manager'}).importShift({visits:[sample]}),result);
   await assert.rejects(new DataClient(config).importShift({visits:[sample]}),{status:403});
   assert.equal(fetch.mock.callCount(),1);
+});
+
+test('the published shift preserves outcomes, price evidence and full conversations', async t => {
+  mockEnvironment(t, demoShift);
+  const manager = sighted();
+  const {visits} = JSON.parse(await readFile(demoShift));
+  const report = await manager.getReport(period);
+  assert.equal(visits.length, 72);
+  assert.equal(report.visits.length, 72);
+  assert.equal(report.applications, 50);
+  assert.equal(report.conversion_rate, 50/72);
+  const outcomes = {};
+  let turns = 0;
+  let confirmed = 0;
+  for (const visit of visits) {
+    const analysis = await manager.getAnalysis(visit.visit_id);
+    outcomes[analysis.outcome] = (outcomes[analysis.outcome] ?? 0) + 1;
+    turns += analysis.transcript.length;
+    assert.deepEqual(analysis.transcript, visit.transcript);
+    assert.ok(analysis.transcript.length >= 7);
+    assert.match(analysis.transcript[0].text, /^(Здравствуйте|Добрый день|Доброе утро|Добрый вечер)/iu);
+    assert.ok(!analysis.price_checks.some(check => check.status === 'mismatch'), JSON.stringify(analysis.price_checks));
+    confirmed += analysis.price_checks.filter(check => check.status === 'confirmed').length;
+    const answer = await manager.askQuestion(visit.visit_id, 'Чем закончился визит?');
+    assert.equal(answer.insufficient_data, false);
+    assert.ok(answer.evidence.length);
+    for (const citation of answer.evidence) {
+      const original = analysis.transcript.find(turn => turn.turn_id === citation.turn_id);
+      assert.equal(original.text, citation.quote);
+      assert.equal(original.role, 'customer');
+    }
+  }
+  assert.deepEqual(outcomes, {application: 50, refused: 11, no_application: 11});
+  assert.equal(turns, 598);
+  assert.ok(confirmed >= 100);
 });

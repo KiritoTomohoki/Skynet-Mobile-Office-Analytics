@@ -68,6 +68,15 @@ test('switches fictional accounts, restores the active role after refresh, and o
     await reasons.locator('summary').first().click();
     await reasons.getByRole('button', { name: 'Открыть реплику' }).first().click();
     await page.locator('.transcript[open] [data-turn-id]:focus').waitFor();
+    await page.getByRole('button', {name:'Чем закончился визит?'}).click();
+    const answer = page.locator('#answer');
+    await answer.getByRole('button', {name:'К реплике'}).click();
+    const citedTurn = page.locator('.transcript[open] [data-turn-id]:focus');
+    assert.equal(await answer.locator('blockquote').textContent(), await citedTurn.locator('p').textContent());
+    await page.getByRole('textbox', {name:'Ваш вопрос'}).fill('Какой серийный номер роутера?');
+    await page.getByRole('button', {name:'Спросить'}).click();
+    await answer.getByText(/не назван|недостаточно|нет данных|не указан/i).waitFor();
+    assert.equal(await answer.locator('blockquote').count(),0);
     await switcher(page, 'Продавец').click();
     await profile(page, seller, /Продавец мобильного офиса/);
     assert.match(page.url(), /#shift$/);
