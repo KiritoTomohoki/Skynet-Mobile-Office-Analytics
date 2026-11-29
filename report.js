@@ -210,9 +210,10 @@ export function mountReport(root, { client, openVisit, date }) {
       <div class="report-actions"><button class="secondary" data-brief type="button" disabled>Скачать памятку</button>
       <button class="secondary report-refresh" data-refresh type="button" aria-label="Обновить отчёт">${icon('sync', 17)}<span>Обновить</span></button></div></div>
     <details class="report-block report-import"><summary>Загрузить расшифровки смены</summary>
+      ${client.mode === 'api' ? '<p class="source">Для проверки разбора скачайте учебный визит с размеченными ролями и загрузите этот файл.</p>' : ''}
       <form data-import><label>Файл смены (.json)<input name="shift" type="file" accept=".json,application/json" required></label>
       <button class="primary" type="submit">Загрузить</button>
-      ${client.mode === 'mock' ? '<button class="text-btn" type="button" data-sample>Скачать пример JSON</button>' : ''}
+      <button class="text-btn" type="button" data-sample>${client.mode === 'mock' ? 'Скачать пример JSON' : 'Скачать учебный визит'}</button>
       <p class="source" role="status" data-import-feedback></p></form></details>
     <div class="report-controls">
       <div class="report-periods" role="group" aria-label="Период отчёта">${[...periods].map(([days, name]) => `<button type="button" data-days="${days}">${name}</button>`).join('')}</div>
@@ -293,16 +294,23 @@ export function mountReport(root, { client, openVisit, date }) {
     }
   }
 
-  function onClick(event) {
+  async function onClick(event) {
     const button = event.target.closest('button');
     if (!button) return;
     if (button.hasAttribute('data-visit')) openVisit(button.dataset.visit, button.dataset.turn);
     else if (button.hasAttribute('data-brief') && report) {
       saveText(`pamyatka-${report.date_to}.txt`, briefing(report, client.mode === 'mock'), 'text/plain;charset=utf-8');
     } else if (button.hasAttribute('data-sample')) {
-      client.demoShiftInput().then((input) => saveText('skynet-uchebnaya-smena.json', JSON.stringify(input, null, 2), 'application/json'), (error) => {
+      const demo = client.mode === 'mock';
+      button.disabled = true;
+      try {
+        const input = await (demo ? client.demoShiftInput() : client.guideVisitInput());
+        if (!disposed) saveText(demo ? 'skynet-uchebnaya-smena.json' : 'skynet-uchebnyy-vizit.json', JSON.stringify(input, null, 2), 'application/json');
+      } catch (error) {
         if (!disposed) importFeedback.textContent = error.message;
-      });
+      } finally {
+        button.disabled = false;
+      }
     }
     else if (button.hasAttribute('data-days')) {
       const days = Number(button.dataset.days);
