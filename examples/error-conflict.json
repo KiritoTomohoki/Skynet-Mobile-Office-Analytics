@@ -1,0 +1,7 @@
+{
+  "error": {
+    "code": "VISIT_CONFLICT",
+    "message": "Этот visit_id уже сохранён с другим содержимым.",
+    "retryable": false
+  }
+}
