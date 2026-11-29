@@ -1,0 +1,32 @@
+{
+  "visit_id": "f4524b45-3114-40d0-bb03-4e82aebd85f4",
+  "seller_id": "seller-demo",
+  "point_id": "snt-demo",
+  "trip_id": "trip-demo-nov",
+  "shift_date": "2026-11-29",
+  "captured_at": "2026-11-29T08:15:00+03:00",
+  "timezone": "Europe/Moscow",
+  "region": "demo-north",
+  "transcript": [
+    {
+      "turn_id": "t1",
+      "role": "customer",
+      "text": "Мне нужен интернет для видеозвонков."
+    },
+    {
+      "turn_id": "t2",
+      "role": "seller",
+      "text": "Для видеозвонков подойдёт Дом 100. Абонентская плата — 650 ₽ в месяц, подключение — 1500 ₽ разово."
+    },
+    {
+      "turn_id": "t3",
+      "role": "customer",
+      "text": "Да, оформите заявку на подключение."
+    },
+    {
+      "turn_id": "t4",
+      "role": "seller",
+      "text": "Оформлю заявку на подключение сегодня."
+    }
+  ]
+}

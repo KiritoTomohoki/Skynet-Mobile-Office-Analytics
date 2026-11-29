@@ -1,0 +1,936 @@
+openapi: 3.1.0
+info:
+  title: Skynet visits API
+  version: 1.0.0
+servers:
+- url: /
+security:
+- bearerAuth: []
+paths:
+  /visits:
+    post:
+      operationId: submitVisit
+      summary: Durably accept a visit or replay an identical submission
+      responses:
+        '202':
+          description: New visit queued
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Visit'
+              examples:
+                visit-accepted:
+                  externalValue: examples/visit-accepted.json
+        '200':
+          description: Existing visit returned
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Visit'
+              examples:
+                visit-duplicate:
+                  externalValue: examples/visit-duplicate.json
+        '401': &id001
+          description: Missing or invalid bearer token
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '403': &id002
+          description: Role or scope forbidden
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '409':
+          description: UUID already used for different content
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+              examples:
+                error-conflict:
+                  externalValue: examples/error-conflict.json
+        '413':
+          description: Request or audio exceeds size limit
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '415':
+          description: Unsupported type
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '422': &id003
+          description: Invalid input
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/VisitInput'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/AudioInput'
+    get:
+      operationId: listVisits
+      summary: List visits visible to the caller
+      responses:
+        '200':
+          description: Visible visits
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/VisitList'
+        '401': *id001
+        '403': *id002
+  /visits/{visit_id}:
+    parameters: &id004
+    - name: visit_id
+      in: path
+      required: true
+      schema: &id009
+        type: string
+        format: uuid
+    get:
+      operationId: getVisit
+      summary: Read current visit status
+      responses:
+        '200':
+          description: Current status
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Visit'
+              examples:
+                visit-processing:
+                  externalValue: examples/visit-processing.json
+        '401': *id001
+        '403': *id002
+        '404': &id005
+          description: Visit unavailable in the caller scope
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '422': *id003
+  /visits/{visit_id}/analysis:
+    parameters: *id004
+    get:
+      operationId: getAnalysis
+      summary: Read a completed visit analysis
+      responses:
+        '200':
+          description: Completed analysis
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Analysis'
+              examples:
+                analysis-ready:
+                  externalValue: examples/analysis-ready.json
+        '401': *id001
+        '403': *id002
+        '404': *id005
+        '409': &id006
+          description: Analysis is pending or failed. Read the visit status.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '422': *id003
+  /visits/{visit_id}/questions:
+    parameters: *id004
+    post:
+      operationId: askQuestion
+      summary: Ask about this visit
+      responses:
+        '200':
+          description: Answer backed by the visit
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/QuestionResult'
+        '401': *id001
+        '403': *id002
+        '404': *id005
+        '409': *id006
+        '422': *id003
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/QuestionInput'
+  /shifts/import:
+    post:
+      operationId: importShift
+      summary: Manager imports a shift of annotated visits into the processing queue
+      description: Accepts at most 2 MiB of JSON. All visits must belong to points visible to the manager. The batch is atomic.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ShiftInput'
+      responses:
+        '202':
+          description: New visits queued, existing visits kept on an identical replay
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ShiftImportResult'
+        '200':
+          description: All visits existed with identical submissions
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ShiftImportResult'
+        '401': *id001
+        '403': *id002
+        '404': *id005
+        '409':
+          description: Visit UUID already used for different content
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '413':
+          description: Request exceeds the 2 MiB size limit
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '415':
+          description: Request content type must be application/json
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '422': *id003
+  /reports:
+    get:
+      operationId: getReport
+      summary: Manager report for an inclusive date range
+      responses:
+        '200':
+          description: Partial or complete snapshot
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Report'
+        '401': *id001
+        '403': *id002
+        '422': *id003
+      parameters:
+      - name: date_from
+        in: query
+        required: true
+        schema: &id007
+          type: string
+          format: date
+      - name: date_to
+        in: query
+        required: true
+        schema: *id007
+      - name: point_id
+        in: query
+        required: false
+        schema: &id008
+          type: string
+          pattern: ^[a-zA-Z0-9_.-]{1,80}$
+      - name: seller_id
+        in: query
+        required: false
+        schema: *id008
+      - name: trip_id
+        in: query
+        required: false
+        schema: *id008
+  /visits/{visit_id}/reviews:
+    parameters: *id004
+    put:
+      operationId: putReview
+      summary: Set manager decision on a price observation
+      responses:
+        '200':
+          description: Saved decision
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Review'
+        '401': *id001
+        '403': *id002
+        '404': *id005
+        '409': *id006
+        '422': *id003
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ReviewInput'
+components:
+  securitySchemes:
+    bearerAuth:
+      type: http
+      scheme: bearer
+  schemas:
+    VisitInput:
+      type: object
+      additionalProperties: false
+      required:
+      - visit_id
+      - seller_id
+      - point_id
+      - trip_id
+      - shift_date
+      - captured_at
+      - timezone
+      - transcript
+      properties:
+        visit_id: *id009
+        seller_id: *id008
+        point_id: *id008
+        trip_id: *id008
+        shift_date: *id007
+        captured_at: &id010
+          type: string
+          format: date-time
+        timezone: &id011
+          type: string
+          minLength: 1
+        region: &id012
+          anyOf:
+          - *id008
+          - type: 'null'
+        transcript:
+          type: array
+          items:
+            $ref: '#/components/schemas/Turn'
+          minItems: 1
+          maxItems: 1500
+        raw_transcript:
+          type: string
+          maxLength: 300000
+    AudioInput:
+      type: object
+      additionalProperties: false
+      required:
+      - metadata
+      - audio
+      properties:
+        metadata:
+          type: string
+          description: JSON object conforming to VisitMetadata
+        audio:
+          type: string
+          format: binary
+    VisitMetadata:
+      type: object
+      additionalProperties: false
+      required:
+      - visit_id
+      - seller_id
+      - point_id
+      - trip_id
+      - shift_date
+      - captured_at
+      - timezone
+      properties:
+        visit_id: *id009
+        seller_id: *id008
+        point_id: *id008
+        trip_id: *id008
+        shift_date: *id007
+        captured_at: *id010
+        timezone: *id011
+        region: *id012
+    Turn:
+      type: object
+      additionalProperties: false
+      required:
+      - turn_id
+      - role
+      - text
+      properties:
+        turn_id: *id008
+        role:
+          type: string
+          enum:
+          - seller
+          - customer
+          - unknown
+        text:
+          type: string
+          minLength: 1
+          maxLength: 6000
+        start_ms: &id013
+          type: integer
+          minimum: 0
+        end_ms: *id013
+    Visit:
+      type: object
+      additionalProperties: false
+      required:
+      - visit_id
+      - seller_id
+      - point_id
+      - trip_id
+      - shift_date
+      - captured_at
+      - timezone
+      - region
+      - status
+      - source_kind
+      - error
+      properties:
+        visit_id: *id009
+        seller_id: *id008
+        point_id: *id008
+        trip_id: *id008
+        shift_date: *id007
+        captured_at: *id010
+        timezone: *id011
+        region: *id012
+        status: &id017
+          type: string
+          enum:
+          - queued
+          - processing
+          - awaiting_transcript
+          - ready
+          - failed
+        source_kind:
+          type: string
+          enum:
+          - transcript
+          - audio
+        error:
+          anyOf:
+          - $ref: '#/components/schemas/ErrorDetail'
+          - type: 'null'
+    VisitList:
+      type: object
+      additionalProperties: false
+      required:
+      - visits
+      properties:
+        visits:
+          type: array
+          items:
+            $ref: '#/components/schemas/Visit'
+    ReviewInput:
+      type: object
+      additionalProperties: false
+      required:
+      - turn_id
+      - decision
+      properties:
+        turn_id: *id008
+        decision: &id014
+          type: string
+          enum:
+          - confirmed
+          - dismissed
+          - needs_follow_up
+        note: &id015
+          type: string
+    Review:
+      type: object
+      additionalProperties: false
+      required:
+      - turn_id
+      - decision
+      - note
+      - reviewed_at
+      - manager_id
+      properties:
+        turn_id: *id008
+        decision: *id014
+        note: *id015
+        reviewed_at: *id010
+        manager_id: *id008
+    ErrorDetail:
+      type: object
+      additionalProperties: false
+      required:
+      - code
+      - message
+      - retryable
+      properties:
+        code: *id011
+        message: *id011
+        retryable: &id016
+          type: boolean
+    Error:
+      type: object
+      additionalProperties: false
+      required:
+      - error
+      properties:
+        error:
+          $ref: '#/components/schemas/ErrorDetail'
+    Analysis:
+      type: object
+      additionalProperties: false
+      required:
+      - visit_id
+      - status
+      - source
+      - transcript
+      - outcome
+      - objections
+      - evidence_turn_ids
+      - price_checks
+      - strengths
+      - coaching
+      - rubric
+      - unknown_fields
+      properties:
+        visit_id: *id009
+        status:
+          type: string
+          enum:
+          - ready
+        source:
+          type: string
+          enum:
+          - local_baseline
+          - routerai
+        transcript:
+          type: array
+          items:
+            $ref: '#/components/schemas/Turn'
+        outcome: &id018
+          type: string
+          enum:
+          - application
+          - refused
+          - no_application
+          - unknown
+        objections:
+          type: array
+          items:
+            $ref: '#/components/schemas/Objection'
+        evidence_turn_ids:
+          type: array
+          items: *id008
+        price_checks:
+          type: array
+          items:
+            $ref: '#/components/schemas/PriceCheck'
+        strengths:
+          type: array
+          items:
+            $ref: '#/components/schemas/Coaching'
+        coaching:
+          anyOf:
+          - $ref: '#/components/schemas/Coaching'
+          - type: 'null'
+        rubric:
+          $ref: '#/components/schemas/Rubric'
+        unknown_fields:
+          type: array
+          items: *id015
+    Coaching:
+      type: object
+      additionalProperties: false
+      required:
+      - text
+      - turn_id
+      - quote
+      properties:
+        text: *id011
+        turn_id: *id008
+        quote: *id011
+    PriceCheck:
+      type: object
+      additionalProperties: false
+      required:
+      - status
+      - turn_id
+      - quote
+      - region
+      - tariff
+      - payment_type
+      - stated_rub
+      - expected_rub
+      - source
+      - catalog_version
+      - viewed_on
+      properties:
+        status:
+          type: string
+          enum:
+          - confirmed
+          - mismatch
+          - corrected
+          - insufficient_data
+        turn_id: *id008
+        quote: *id011
+        region:
+          anyOf:
+          - *id015
+          - type: 'null'
+        tariff:
+          anyOf:
+          - *id015
+          - type: 'null'
+        payment_type: &id019
+          anyOf:
+          - type: string
+            enum:
+            - monthly
+            - one_time
+          - type: 'null'
+        term_days: &price_term_days
+          anyOf:
+          - type: integer
+            enum: [30, 90, 180, 365]
+          - type: 'null'
+        charge: &price_charge
+          anyOf:
+          - type: string
+            enum: [subscription, monthly_equivalent, install, equipment]
+          - type: 'null'
+        condition:
+          type: string
+        stated_rub:
+          anyOf:
+          - type: number
+            minimum: 0
+          - type: 'null'
+        expected_rub:
+          anyOf:
+          - type: number
+            minimum: 0
+          - type: 'null'
+        source:
+          anyOf:
+          - *id015
+          - type: 'null'
+        catalog_version:
+          anyOf:
+          - *id015
+          - type: 'null'
+        viewed_on:
+          anyOf:
+          - *id007
+          - type: 'null'
+    Objection:
+      type: object
+      additionalProperties: false
+      required:
+      - text
+      - evidence_turn_ids
+      properties:
+        text: *id011
+        evidence_turn_ids:
+          type: array
+          items: *id008
+    RubricItem:
+      type: object
+      additionalProperties: false
+      required:
+      - id
+      - label
+      - status
+      - evidence_turn_ids
+      properties:
+        id: *id008
+        label: *id011
+        status:
+          type: string
+          enum:
+          - met
+          - unmet
+          - unknown
+          - not_applicable
+        evidence_turn_ids:
+          type: array
+          items: *id008
+    Rubric:
+      type: object
+      additionalProperties: false
+      required:
+      - score
+      - completed
+      - observed
+      - items
+      properties:
+        score:
+          anyOf:
+          - &id020
+            type: number
+            minimum: 0
+            maximum: 1
+          - type: 'null'
+        completed: *id013
+        observed: *id013
+        items:
+          type: array
+          items:
+            $ref: '#/components/schemas/RubricItem'
+    QuestionInput:
+      type: object
+      additionalProperties: false
+      required:
+      - question
+      properties:
+        question:
+          type: string
+          minLength: 1
+          maxLength: 1000
+    QuestionResult:
+      type: object
+      additionalProperties: false
+      required:
+      - answer
+      - evidence
+      - insufficient_data
+      properties:
+        answer: *id011
+        evidence:
+          type: array
+          items:
+            type: object
+            additionalProperties: false
+            required:
+            - turn_id
+            - quote
+            properties:
+              turn_id: *id008
+              quote: *id011
+        insufficient_data: *id016
+    ReportVisit:
+      type: object
+      additionalProperties: false
+      required:
+      - visit_id
+      - seller_id
+      - point_id
+      - trip_id
+      - shift_date
+      - captured_at
+      - timezone
+      - region
+      - status
+      - outcome
+      properties:
+        visit_id: *id009
+        seller_id: *id008
+        point_id: *id008
+        trip_id: *id008
+        shift_date: *id007
+        captured_at: *id010
+        timezone: *id011
+        region: *id012
+        status: *id017
+        outcome:
+          anyOf:
+          - *id018
+          - type: 'null'
+    ReportCoaching:
+      type: object
+      additionalProperties: false
+      required:
+      - visit_id
+      - seller_id
+      - point_id
+      - text
+      - turn_id
+      - quote
+      properties:
+        visit_id: *id009
+        seller_id: *id008
+        point_id: *id008
+        text: *id011
+        turn_id: *id008
+        quote: *id011
+    ReportPriceExample:
+      type: object
+      additionalProperties: false
+      required:
+      - visit_id
+      - seller_id
+      - point_id
+      - price_check
+      - review
+      properties:
+        visit_id: *id009
+        seller_id: *id008
+        point_id: *id008
+        price_check:
+          $ref: '#/components/schemas/PriceCheck'
+        review:
+          anyOf:
+          - $ref: '#/components/schemas/Review'
+          - type: 'null'
+    ReportPricePattern:
+      type: object
+      additionalProperties: false
+      required:
+      - seller_id
+      - region
+      - tariff
+      - payment_type
+      - mismatched_visits
+      - applicable_visits
+      - examples
+      properties:
+        seller_id: *id008
+        region:
+          anyOf:
+          - *id015
+          - type: 'null'
+        tariff:
+          anyOf:
+          - *id015
+          - type: 'null'
+        payment_type: *id019
+        term_days: *price_term_days
+        charge: *price_charge
+        mismatched_visits: *id013
+        applicable_visits: *id013
+        examples:
+          type: array
+          items:
+            $ref: '#/components/schemas/ReportPriceExample'
+    ReportEvidence:
+      type: object
+      additionalProperties: false
+      required: [visit_id, seller_id, point_id, turn_id, quote]
+      properties:
+        visit_id: *id009
+        seller_id: *id008
+        point_id: *id008
+        turn_id: *id008
+        quote: *id011
+    ReportTopic:
+      type: object
+      additionalProperties: false
+      required: [kind, label, visit_count, examples]
+      properties:
+        kind: *id008
+        label: *id011
+        visit_count:
+          type: integer
+          minimum: 1
+        examples:
+          type: array
+          minItems: 1
+          items:
+            $ref: '#/components/schemas/ReportEvidence'
+    Report:
+      type: object
+      additionalProperties: false
+      required:
+      - date_from
+      - date_to
+      - visits
+      - pending
+      - failed
+      - applications
+      - conversion_denominator
+      - conversion_rate
+      - price_patterns
+      - refusal_reasons
+      - frequent_questions
+      - strengths
+      - coaching
+      - late_visit_ids
+      properties:
+        date_from: *id007
+        date_to: *id007
+        visits:
+          type: array
+          items:
+            $ref: '#/components/schemas/ReportVisit'
+        pending: *id013
+        failed: *id013
+        applications: *id013
+        conversion_denominator: *id013
+        conversion_rate:
+          anyOf:
+          - *id020
+          - type: 'null'
+        price_patterns:
+          type: array
+          items:
+            $ref: '#/components/schemas/ReportPricePattern'
+        refusal_reasons:
+          type: array
+          items:
+            $ref: '#/components/schemas/ReportTopic'
+        frequent_questions:
+          type: array
+          items:
+            $ref: '#/components/schemas/ReportTopic'
+        strengths:
+          type: array
+          items:
+            $ref: '#/components/schemas/ReportCoaching'
+        coaching:
+          anyOf:
+          - $ref: '#/components/schemas/ReportCoaching'
+          - type: 'null'
+        late_visit_ids:
+          type: array
+          items: *id009
+    ShiftInput:
+      oneOf:
+      - type: object
+        additionalProperties: false
+        required: [visits]
+        properties:
+          visits:
+            type: array
+            minItems: 1
+            items:
+              $ref: '#/components/schemas/VisitInput'
+      - type: object
+        additionalProperties: false
+        required: [segments]
+        properties:
+          segments:
+            type: array
+            minItems: 2
+            items:
+              oneOf:
+              - type: object
+                additionalProperties: false
+                required: [visit]
+                properties:
+                  visit:
+                    $ref: '#/components/schemas/VisitMetadata'
+              - type: object
+                additionalProperties: false
+                required: [turn]
+                properties:
+                  turn:
+                    $ref: '#/components/schemas/Turn'
+    ShiftImportResult:
+      type: object
+      additionalProperties: false
+      required: [accepted, duplicates, visits]
+      properties:
+        accepted: *id013
+        duplicates: *id013
+        visits:
+          type: array
+          minItems: 1
+          items:
+            type: object
+            additionalProperties: false
+            required: [visit_id, status, created]
+            properties:
+              visit_id: *id009
+              status: *id017
+              created: *id016

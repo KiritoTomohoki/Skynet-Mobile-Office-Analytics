@@ -1,0 +1,122 @@
+{
+  "visit_id": "f4524b45-3114-40d0-bb03-4e82aebd85f4",
+  "status": "ready",
+  "source": "local_baseline",
+  "transcript": [
+    {
+      "turn_id": "t1",
+      "role": "customer",
+      "text": "Мне нужен интернет для видеозвонков."
+    },
+    {
+      "turn_id": "t2",
+      "role": "seller",
+      "text": "Для видеозвонков подойдёт Дом 100. Абонентская плата — 650 ₽ в месяц, подключение — 1500 ₽ разово."
+    },
+    {
+      "turn_id": "t3",
+      "role": "customer",
+      "text": "Да, оформите заявку на подключение."
+    },
+    {
+      "turn_id": "t4",
+      "role": "seller",
+      "text": "Оформлю заявку на подключение сегодня."
+    }
+  ],
+  "outcome": "application",
+  "objections": [],
+  "evidence_turn_ids": [
+    "t1",
+    "t2",
+    "t3",
+    "t4"
+  ],
+  "price_checks": [
+    {
+      "status": "confirmed",
+      "turn_id": "t2",
+      "quote": "Для видеозвонков подойдёт Дом 100. Абонентская плата — 650 ₽ в месяц, подключение — 1500 ₽ разово.",
+      "region": "demo-north",
+      "tariff": "Дом 100",
+      "source": "server/catalog/demo-ru-v1.json",
+      "catalog_version": "demo-ru-v1",
+      "viewed_on": "2026-11-29",
+      "payment_type": "monthly",
+      "stated_rub": 650,
+      "expected_rub": 650
+    },
+    {
+      "status": "confirmed",
+      "turn_id": "t2",
+      "quote": "Для видеозвонков подойдёт Дом 100. Абонентская плата — 650 ₽ в месяц, подключение — 1500 ₽ разово.",
+      "region": "demo-north",
+      "tariff": "Дом 100",
+      "source": "server/catalog/demo-ru-v1.json",
+      "catalog_version": "demo-ru-v1",
+      "viewed_on": "2026-11-29",
+      "payment_type": "one_time",
+      "stated_rub": 1500,
+      "expected_rub": 1500
+    }
+  ],
+  "strengths": [
+    {
+      "text": "Связал выбранный тариф с потребностью в видеозвонках.",
+      "turn_id": "t2",
+      "quote": "Для видеозвонков подойдёт Дом 100. Абонентская плата — 650 ₽ в месяц, подключение — 1500 ₽ разово."
+    }
+  ],
+  "coaching": {
+    "text": "Уточните, входит ли оборудование в условия подключения.",
+    "turn_id": "t2",
+    "quote": "Для видеозвонков подойдёт Дом 100. Абонентская плата — 650 ₽ в месяц, подключение — 1500 ₽ разово."
+  },
+  "rubric": {
+    "score": 1.0,
+    "completed": 2,
+    "observed": 2,
+    "items": [
+      {
+        "id": "needs",
+        "label": "Выявил потребность",
+        "status": "unknown",
+        "evidence_turn_ids": []
+      },
+      {
+        "id": "fit",
+        "label": "Предложил подходящую услугу",
+        "status": "met",
+        "evidence_turn_ids": [
+          "t1",
+          "t2"
+        ]
+      },
+      {
+        "id": "pricing",
+        "label": "Разъяснил стоимость и оборудование",
+        "status": "unknown",
+        "evidence_turn_ids": [
+          "t2"
+        ]
+      },
+      {
+        "id": "answered",
+        "label": "Ответил на заданный вопрос",
+        "status": "not_applicable",
+        "evidence_turn_ids": []
+      },
+      {
+        "id": "next_step",
+        "label": "Предложил следующий шаг",
+        "status": "met",
+        "evidence_turn_ids": [
+          "t4"
+        ]
+      }
+    ]
+  },
+  "unknown_fields": [
+    "equipment"
+  ]
+}

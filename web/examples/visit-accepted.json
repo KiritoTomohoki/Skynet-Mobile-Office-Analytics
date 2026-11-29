@@ -1,0 +1,13 @@
+{
+  "visit_id": "f4524b45-3114-40d0-bb03-4e82aebd85f4",
+  "seller_id": "seller-demo",
+  "point_id": "snt-demo",
+  "trip_id": "trip-demo-nov",
+  "shift_date": "2026-11-29",
+  "captured_at": "2026-11-29T08:15:00+03:00",
+  "timezone": "Europe/Moscow",
+  "region": "demo-north",
+  "status": "queued",
+  "source_kind": "transcript",
+  "error": null
+}

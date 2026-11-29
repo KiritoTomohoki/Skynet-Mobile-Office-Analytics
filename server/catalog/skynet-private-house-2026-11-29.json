@@ -1,0 +1,44 @@
+{
+  "version": "skynet-private-house-2026-11-29",
+  "viewed_on": "2026-11-29",
+  "effective_from": "2025-12-01",
+  "source": "https://skynet.ru/internet-v-chastnyj-dom/",
+  "synthetic": false,
+  "description": "Публичные цены SkyNet на интернет для частного дома. В учебных визитах идентификатор района задаёт сценарий сравнения. Техническая возможность и итоговая стоимость по адресу проверяются отдельно.",
+  "sources": {
+    "private_house": "https://skynet.ru/internet-v-chastnyj-dom/",
+    "effective_date": "https://skynet.ru/o-kompanii/novosti/card/3867/",
+    "vyborg": "https://skynet.ru/vyborg/"
+  },
+  "region_aliases": {
+    "snt-leningrad": ["Ленинградская область", "Ленинградской области", "Ленобласть", "Ленобласти"],
+    "snt-vyborg": ["Выборг", "Выборге", "Выборга", "Выборгский район", "Выборгском районе", "Выборгского района"]
+  },
+  "tariffs": {
+    "Кантри": {
+      "speed_mbps": 250,
+      "source": "https://skynet.ru/internet-v-chastnyj-dom/tarif-internet-country/",
+      "terms": {
+        "30": {"upfront_rub": 2800, "per_30_days_rub": 2800},
+        "90": {"upfront_rub": 4800, "per_30_days_rub": 1600},
+        "180": {"upfront_rub": 9000, "per_30_days_rub": 1500},
+        "365": {"upfront_rub": 16800, "per_30_days_rub": 1400}
+      }
+    },
+    "Кантри Pro": {
+      "speed_mbps": 600,
+      "source": "https://skynet.ru/internet-v-chastnyj-dom/tarif-internet-country-pro/",
+      "terms": {
+        "30": {"upfront_rub": 3800, "per_30_days_rub": 3800},
+        "90": {"upfront_rub": 6300, "per_30_days_rub": 2100},
+        "180": {"upfront_rub": 12000, "per_30_days_rub": 2000},
+        "365": {"upfront_rub": 22800, "per_30_days_rub": 1900}
+      }
+    }
+  },
+  "connection_rub": {
+    "monthly": 3000,
+    "prepaid_90_days_or_longer": 1000,
+    "vyborg": 5000
+  }
+}

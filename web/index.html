@@ -1,0 +1,37 @@
+<!doctype html>
+<html lang="ru">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+  <meta name="theme-color" content="#252e31">
+  <title>Моя смена · SkyNet</title>
+  <link rel="icon" href="./skynet-favicon.webp" type="image/webp" sizes="32x32">
+  <link rel="stylesheet" href="./styles.css">
+  <link rel="stylesheet" href="./report.css">
+</head>
+<body>
+  <a href="#content" class="skip">К содержимому</a>
+  <div id="layout">
+    <aside class="rail">
+      <a class="brand" href="#shift" aria-label="SkyNet, Полевой офис"><img src="./skynet-logo.svg" width="205" height="120" alt=""><span>Полевой офис</span></a>
+      <nav id="navigation" aria-label="Рабочее место"></nav>
+      <button type="button" class="settings-link" data-settings></button>
+    </aside>
+    <div class="workspace">
+      <header class="topline"><span class="crumb" id="crumb"></span><div class="indicators"><span id="connection"></span><button type="button" class="mobile-settings" data-settings aria-label="Настройки подключения"></button></div></header>
+      <section class="account-bar" aria-label="Аккаунт">
+        <div class="account-identity"><span class="account-initials" aria-hidden="true"></span><div><strong id="account-name"></strong><span id="account-position"></span></div></div>
+        <div class="account-switch" role="group" aria-label="Учебный аккаунт" hidden>
+          <button type="button" data-account-role="seller" aria-pressed="false">Продавец</button>
+          <button type="button" data-account-role="manager" aria-pressed="false">Менеджер</button>
+        </div>
+      </section>
+      <main id="content" tabindex="-1"></main>
+      <div id="notice" aria-live="polite"></div>
+    </div>
+  </div>
+  <dialog id="settings" aria-labelledby="settings-title"><form id="settings-form"></form></dialog>
+  <noscript>Для записи визита включите JavaScript в браузере.</noscript>
+  <script type="module" src="./app.js"></script>
+</body>
+</html>

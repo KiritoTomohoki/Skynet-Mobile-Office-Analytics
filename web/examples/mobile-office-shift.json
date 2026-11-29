@@ -1,0 +1,307 @@
+{
+  "visits": [
+    {
+      "visit_id": "72e94fb3-516d-46cb-9f8f-000000000001",
+      "seller_id": "seller-demo",
+      "point_id": "snt-demo",
+      "trip_id": "trip-demo-nov",
+      "shift_date": "2026-11-29",
+      "captured_at": "2026-11-29T09:20:00+03:00",
+      "timezone": "Europe/Moscow",
+      "region": "snt-leningrad",
+      "transcript": [
+        {
+          "turn_id": "t1",
+          "role": "seller",
+          "text": "Для каких задач вам нужен интернет на даче?"
+        },
+        {
+          "turn_id": "t2",
+          "role": "customer",
+          "text": "Мы на удалёнке, в будни идут два видеозвонка. Как платить за первый месяц?"
+        },
+        {
+          "turn_id": "t3",
+          "role": "seller",
+          "text": "Для ваших созвонов подойдёт Кантри 250 Мбит/с. Кантри на 30 дней стоит 2 800 ₽."
+        },
+        {
+          "turn_id": "t4",
+          "role": "seller",
+          "text": "На Кантри при оплате на 30 дней подключение стоит 3 000 ₽ разово. Ваш роутер проверим по модели."
+        },
+        {
+          "turn_id": "t5",
+          "role": "customer",
+          "text": "Хорошо, оформите заявку на проверку адреса."
+        },
+        {
+          "turn_id": "t6",
+          "role": "seller",
+          "text": "Запишу заявку. Мастер сначала проверит возможность подключения."
+        }
+      ]
+    },
+    {
+      "visit_id": "72e94fb3-516d-46cb-9f8f-000000000002",
+      "seller_id": "seller-demo",
+      "point_id": "snt-demo",
+      "trip_id": "trip-demo-nov",
+      "shift_date": "2026-11-29",
+      "captured_at": "2026-11-29T09:55:00+03:00",
+      "timezone": "Europe/Moscow",
+      "region": "snt-leningrad",
+      "transcript": [
+        {
+          "turn_id": "t1",
+          "role": "customer",
+          "text": "Роутер у нас свой. Его можно использовать?"
+        },
+        {
+          "turn_id": "t2",
+          "role": "seller",
+          "text": "Кантри на 30 дней стоит 1 400 ₽."
+        },
+        {
+          "turn_id": "t3",
+          "role": "seller",
+          "text": "Сумму я назвал вместе с покупкой нашего роутера. Своё оборудование проверить не предложу."
+        },
+        {
+          "turn_id": "t4",
+          "role": "customer",
+          "text": "Я не буду оформлять заявку, потому что общая цена с обязательным роутером для нас слишком высокая."
+        }
+      ]
+    },
+    {
+      "visit_id": "72e94fb3-516d-46cb-9f8f-000000000003",
+      "seller_id": "seller-other",
+      "point_id": "snt-demo",
+      "trip_id": "trip-demo-nov",
+      "shift_date": "2026-11-29",
+      "captured_at": "2026-11-29T10:35:00+03:00",
+      "timezone": "Europe/Moscow",
+      "region": "snt-leningrad",
+      "transcript": [
+        {
+          "turn_id": "t1",
+          "role": "customer",
+          "text": "Могу ли я не платить зимой, если дача пустует?"
+        },
+        {
+          "turn_id": "t2",
+          "role": "seller",
+          "text": "Сезонные условия нужно проверить по адресу. Кантри Pro 600 Мбит/с при оплате на 90 дней стоит 6 300 ₽ одним платежом, в среднем 2 100 ₽ в месяц."
+        },
+        {
+          "turn_id": "t3",
+          "role": "seller",
+          "text": "На Кантри Pro при оплате на 90 дней подключение стоит 1 000 ₽ разово."
+        },
+        {
+          "turn_id": "t4",
+          "role": "customer",
+          "text": "Я подумаю и вернусь после проверки сезонных условий."
+        }
+      ]
+    },
+    {
+      "visit_id": "72e94fb3-516d-46cb-9f8f-000000000004",
+      "seller_id": "seller-demo",
+      "point_id": "snt-demo",
+      "trip_id": "trip-demo-nov",
+      "shift_date": "2026-11-29",
+      "captured_at": "2026-11-29T11:15:00+03:00",
+      "timezone": "Europe/Moscow",
+      "region": "snt-leningrad",
+      "transcript": [
+        {
+          "turn_id": "t1",
+          "role": "customer",
+          "text": "Вы назвали сумму с оборудованием. Можно ли использовать старый роутер?"
+        },
+        {
+          "turn_id": "t2",
+          "role": "seller",
+          "text": "Модель роутера обсуждать не будем. Кантри на 30 дней стоит 1 500 ₽."
+        },
+        {
+          "turn_id": "t3",
+          "role": "customer",
+          "text": "Отказываюсь от подключения, потому что слишком дорого покупать новый роутер."
+        }
+      ]
+    },
+    {
+      "visit_id": "72e94fb3-516d-46cb-9f8f-000000000005",
+      "seller_id": "seller-other",
+      "point_id": "snt-demo",
+      "trip_id": "trip-demo-nov",
+      "shift_date": "2026-11-29",
+      "captured_at": "2026-11-29T11:50:00+03:00",
+      "timezone": "Europe/Moscow",
+      "region": "snt-leningrad",
+      "transcript": [
+        {
+          "turn_id": "t1",
+          "role": "seller",
+          "text": "Сколько устройств будут работать одновременно?"
+        },
+        {
+          "turn_id": "t2",
+          "role": "customer",
+          "text": "Пять устройств, видеозвонки и игры. Подойдёт ли мой гигабитный роутер?"
+        },
+        {
+          "turn_id": "t3",
+          "role": "seller",
+          "text": "Для одновременных звонков и игр обсудим Кантри Pro 600 Мбит/с. Проверим ваш роутер по точной модели."
+        },
+        {
+          "turn_id": "t4",
+          "role": "seller",
+          "text": "Кантри Pro при оплате на 180 дней стоит 12 000 ₽ одним платежом, в среднем 2 000 ₽ в месяц."
+        },
+        {
+          "turn_id": "t5",
+          "role": "customer",
+          "text": "Давайте оформим заявку на подключение после проверки адреса."
+        },
+        {
+          "turn_id": "t6",
+          "role": "seller",
+          "text": "Оставим контакт и согласуем дату звонка после проверки."
+        }
+      ]
+    },
+    {
+      "visit_id": "72e94fb3-516d-46cb-9f8f-000000000006",
+      "seller_id": "seller-demo",
+      "point_id": "snt-demo",
+      "trip_id": "trip-demo-nov",
+      "shift_date": "2026-11-29",
+      "captured_at": "2026-11-29T12:25:00+03:00",
+      "timezone": "Europe/Moscow",
+      "region": "snt-leningrad",
+      "transcript": [
+        {
+          "turn_id": "t1",
+          "role": "customer",
+          "text": "Нужен ли платёж зимой? Можно заморозить интернет на даче?"
+        },
+        {
+          "turn_id": "t2",
+          "role": "seller",
+          "text": "Сейчас не могу подтвердить сезонные условия, запрошу их по адресу."
+        },
+        {
+          "turn_id": "t3",
+          "role": "seller",
+          "text": "Кантри при оплате на 90 дней стоит 4 800 ₽ одним платежом, в среднем 1 600 ₽ в месяц."
+        },
+        {
+          "turn_id": "t4",
+          "role": "customer",
+          "text": "Я подумаю и сначала дождусь ответа про зиму."
+        }
+      ]
+    },
+    {
+      "visit_id": "72e94fb3-516d-46cb-9f8f-000000000007",
+      "seller_id": "seller-other",
+      "point_id": "snt-demo",
+      "trip_id": "trip-demo-nov",
+      "shift_date": "2026-11-29",
+      "captured_at": "2026-11-29T13:05:00+03:00",
+      "timezone": "Europe/Moscow",
+      "region": "snt-leningrad",
+      "transcript": [
+        {
+          "turn_id": "t1",
+          "role": "customer",
+          "text": "Сколько стоит Кантри Pro на месяц?"
+        },
+        {
+          "turn_id": "t2",
+          "role": "seller",
+          "text": "Кантри Pro 600 Мбит/с на 30 дней стоит 3 500 ₽."
+        },
+        {
+          "turn_id": "t3",
+          "role": "seller",
+          "text": "Поправлюсь: Кантри Pro 600 Мбит/с на 30 дней стоит 3 800 ₽."
+        },
+        {
+          "turn_id": "t4",
+          "role": "customer",
+          "text": "Оформляйте заявку, пожалуйста."
+        },
+        {
+          "turn_id": "t5",
+          "role": "seller",
+          "text": "Оставим заявку и проверим доступность по вашему адресу."
+        }
+      ]
+    },
+    {
+      "visit_id": "72e94fb3-516d-46cb-9f8f-000000000008",
+      "seller_id": "seller-other",
+      "point_id": "snt-demo",
+      "trip_id": "trip-demo-nov",
+      "shift_date": "2026-11-29",
+      "captured_at": "2026-11-29T13:40:00+03:00",
+      "timezone": "Europe/Moscow",
+      "region": "snt-leningrad",
+      "transcript": [
+        {
+          "turn_id": "t1",
+          "role": "customer",
+          "text": "Интернет нужен только для почты."
+        },
+        {
+          "turn_id": "t2",
+          "role": "seller",
+          "text": "Кантри на 30 дней стоит 2 800 ₽."
+        },
+        {
+          "turn_id": "t3",
+          "role": "customer",
+          "text": "Отказываюсь, спасибо."
+        }
+      ]
+    },
+    {
+      "visit_id": "72e94fb3-516d-46cb-9f8f-000000000009",
+      "seller_id": "seller-demo",
+      "point_id": "snt-demo",
+      "trip_id": "trip-demo-nov",
+      "shift_date": "2026-11-29",
+      "captured_at": "2026-11-29T14:10:00+03:00",
+      "timezone": "Europe/Moscow",
+      "region": "snt-leningrad",
+      "transcript": [
+        {
+          "turn_id": "t1",
+          "role": "customer",
+          "text": "Что будет, если зимой дачей пользоваться не будем?"
+        },
+        {
+          "turn_id": "t2",
+          "role": "seller",
+          "text": "Кантри Pro при оплате на 365 дней стоит 22 800 ₽ одним платежом, в среднем 1 900 ₽ в месяц."
+        },
+        {
+          "turn_id": "t3",
+          "role": "seller",
+          "text": "Уточню сезонные условия, когда проверим адрес."
+        },
+        {
+          "turn_id": "t4",
+          "role": "customer",
+          "text": "Пока я подумаю и не готов оставить контакт."
+        }
+      ]
+    }
+  ]
+}

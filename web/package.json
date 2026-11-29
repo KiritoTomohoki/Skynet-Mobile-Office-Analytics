@@ -1,0 +1,10 @@
+{
+  "name": "skynet-field-office",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "test": "node --test client.test.mjs case-demo.test.mjs",
+    "test:browser": "node --test recorder.test.mjs accounts.test.mjs",
+    "start": "python3 -m http.server 4173 --bind 127.0.0.1"
+  }
+}

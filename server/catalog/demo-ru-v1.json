@@ -1,0 +1,45 @@
+{
+  "version": "demo-ru-v1",
+  "viewed_on": "2026-11-29",
+  "source": "server/catalog/demo-ru-v1.json",
+  "synthetic": true,
+  "description": "Учебный прайс для синтетических диалогов. Цены придуманы для проверки.",
+  "region_aliases": {
+    "demo-north": ["Северный район", "Северном районе", "Северного района"],
+    "demo-south": ["Южный район", "Южном районе", "Южного района"]
+  },
+  "rules": [
+    {
+      "region": "demo-north",
+      "tariff": "Дом 100",
+      "valid_from": "2026-01-01",
+      "valid_through": "2026-10-31",
+      "monthly": 600,
+      "one_time": 1500
+    },
+    {
+      "region": "demo-north",
+      "tariff": "Дом 100",
+      "valid_from": "2026-11-01",
+      "valid_through": "2026-12-31",
+      "monthly": 650,
+      "one_time": 1500
+    },
+    {
+      "region": "demo-south",
+      "tariff": "Дом 100",
+      "valid_from": "2026-11-01",
+      "valid_through": "2026-12-31",
+      "monthly": 750,
+      "one_time": 1800
+    },
+    {
+      "region": "demo-north",
+      "tariff": "Дом 200",
+      "valid_from": "2026-11-01",
+      "valid_through": "2026-12-31",
+      "monthly": 850,
+      "one_time": 1500
+    }
+  ]
+}
